@@ -287,6 +287,7 @@
     try {
       const result = await api('/api/chat/conversations/' + identity + '/messages', {request_id: requestId, message: text, mode: 'auto'});
       polling = false; clearTimeout(timer); resumePoll = null;
+      const wasStopping = stopRequested;
       stopTask.hidden = true; stopRequested = false; stopTask.disabled = false;
       if (version !== generation) return;
       const turn = result.turns.find(item => item.id === requestId);
@@ -304,7 +305,9 @@
       } else {
         if (voiceOn()) voice.hush();
         showText('', false);
-        go('fail', '답변을 완료하지 못했어요. 자동으로 다시 실행하지 않아요.');
+        if (wasStopping && turn?.status === 'failed' && turn.assistant === '사용자가 작업을 멈췄습니다.')
+          go('stopped', '웹 작업을 중지했어요.');
+        else go('fail', '답변을 완료하지 못했어요. 자동으로 다시 실행하지 않아요.');
       }
     } catch (error) {
       polling = false; clearTimeout(timer);

@@ -17,6 +17,7 @@
     ask: {idle: 'thinking', listening: 'thinking', error: 'thinking', speaking: 'thinking'},
     speak: {thinking: 'speaking', speaking: 'speaking'},
     spoken: {speaking: 'idle'},
+    stopped: {thinking: 'idle', speaking: 'idle'},
     fail: {connecting: 'error', idle: 'error', listening: 'error', thinking: 'error', speaking: 'error', error: 'error'},
   };
   const SYLLABLE_S = 1 / 14;  // pseudo speech plays about 14 characters a second

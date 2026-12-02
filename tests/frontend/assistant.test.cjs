@@ -207,8 +207,10 @@ test('an accepted stop stays visible until the web turn actually ends', async ()
   await h.run();
   assert.match(h.elements.caption.textContent, /작업 종료를 기다리고/);
   assert.equal(h.elements.stopTask.disabled, true);
-  answer.resolve([200, {turns: [{id: REQUEST, status: 'failed'}]}]); await flush();
+  answer.resolve([200, {turns: [{id: REQUEST, status: 'failed', assistant: '사용자가 작업을 멈췄습니다.'}]}]); await flush();
   assert.equal(h.elements.stopTask.hidden, true);
+  assert.equal(h.elements.caption.textContent, '웹 작업을 중지했어요.');
+  assert.equal(h.orbCalls.at(-1), 'idle');
 });
 
 test('a failed turn is reported without a fake answer and pagehide stops polling', async () => {
