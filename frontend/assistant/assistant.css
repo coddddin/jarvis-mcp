@@ -183,6 +183,10 @@ button:disabled, input:disabled { opacity: .45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+.activity-nodes { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; max-width: 52rem; margin: .5rem auto; }
+.activity-nodes[hidden] { display: none; }
+.activity-node { border: 1px solid rgba(138,222,246,.55); border-radius: 999px; padding: .3rem .7rem;
+  background: rgba(11,30,45,.9); color: #e8f1f8; font-size: .78rem; overflow-wrap: anywhere; }
 .spoken-line { color: #e6f6ff; font-size: 1rem; text-align: center; max-width: 52rem; margin: .5rem auto; }
 .stop-task { align-self: center; margin: .5rem auto 0; padding: .45rem .9rem; border: 1px solid #8adef6;
   border-radius: 8px; background: #102c3c; color: #e8f1f8; font: inherit; cursor: pointer; }

@@ -9,7 +9,23 @@
   window.JarvisOrb.create($('orb'), presenceState);
   const caption = $('caption'), reply = $('reply'), sources = $('sources'), input = $('input'), mic = $('mic');
   const send = $('send'), presence = $('presenceText'), dot = $('presenceDot'), connectLink = $('connectLink');
-  const hint = $('hint'), spokenLine = $('spokenLine'), stopTask = $('stopTask');
+  const hint = $('hint'), spokenLine = $('spokenLine'), stopTask = $('stopTask'), activityNodes = $('activityNodes');
+  function showActivity(turn) {
+    const nodes = [];
+    if (turn?.status === 'pending' && turn.progress?.kind === 'tool' && turn.progress.tool)
+      nodes.push(['도구 실행 중', turn.progress.tool]);
+    for (const tool of (Array.isArray(turn?.tools) ? turn.tools : []).slice(-3))
+      if (typeof tool.name === 'string') nodes.push([tool.status === 'ok' ? '사용한 도구' : '도구 실패', tool.name]);
+    for (const source of (Array.isArray(turn?.sources) ? turn.sources : []).slice(0, 3))
+      if (typeof source.path === 'string' && source.path) nodes.push(['참고한 파일', source.path]);
+    activityNodes.replaceChildren(...nodes.map(([label, value]) => {
+      const node = document.createElement('span');
+      node.className = 'activity-node';
+      node.textContent = label + ' · ' + value.slice(0, 160);
+      return node;
+    }));
+    activityNodes.hidden = nodes.length === 0;
+  }
   // Model-name button: the model that answers chat and voice (brain.js; the status line follows a switch).
   const brain = window.JarvisBrain?.create({button: $('modelButton'), panel: $('modelPanel'), token: () => token,
     onChange: selection => presenceState.setModel(selection.label)});
@@ -240,6 +256,7 @@
   }
   function showTurn(turn) {
     showText(turn.assistant, false);
+    showActivity(turn);
     // Name the model only when it is not the plain local default: an external answer, or a local takeover.
     const model = turn.model?.external || turn.model?.local_reason ? window.JarvisBrain?.answeredBy(turn) : '';
     const line = [sourceLine(turn.sources), model].filter(Boolean).join(' · ');
@@ -259,6 +276,7 @@
     if (voiceOn()) {voice.hush(); voiceSpoke = false; voiceTurn = turnNumber;}
     input.value = '';
     showText('', false); sources.hidden = true;
+    showActivity(null);
     setBusy(true);
     go('ask');
     const poll = async () => {
@@ -267,6 +285,7 @@
       try {
         const snapshot = await api('/api/chat/conversations/' + identity);
         const turn = snapshot.turns.find(item => item.id === requestId);
+        if (polling && turn?.status === 'pending') showActivity(turn);
         // A running task's progress (a web task's step) is a status, not reply text: the caption shows it while the
         // orb is thinking; it is never spoken and never fills the reply.
         const step = turn?.progress?.line;
