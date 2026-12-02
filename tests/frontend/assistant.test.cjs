@@ -192,6 +192,25 @@ test('task progress shows as the caption while thinking, never as reply text and
   assert.equal(h.elements.stopTask.hidden, true);
 });
 
+test('an accepted stop stays visible until the web turn actually ends', async () => {
+  const answer = deferred();
+  const h = await harness({stored: 's'.repeat(43), handler: async (path, options) => {
+    if (path === '/api/chat/stop') return [200, {stopping: true}];
+    if (options.method === 'POST' && path.endsWith('/messages')) return answer.promise;
+    if (path.endsWith('c'.repeat(32))) return [200, {turns: [{id: REQUEST, status: 'pending', progress: {line: '검색 중'}}]}];
+    return listing;
+  }});
+  h.elements.input.value = '웹 검색'; h.elements.composer.events.submit({preventDefault() {}}); await flush();
+  await h.run();
+  h.elements.stopTask.events.click(); await flush();
+  assert.match(h.elements.caption.textContent, /작업 종료를 기다리고/);
+  await h.run();
+  assert.match(h.elements.caption.textContent, /작업 종료를 기다리고/);
+  assert.equal(h.elements.stopTask.disabled, true);
+  answer.resolve([200, {turns: [{id: REQUEST, status: 'failed'}]}]); await flush();
+  assert.equal(h.elements.stopTask.hidden, true);
+});
+
 test('a failed turn is reported without a fake answer and pagehide stops polling', async () => {
   const answer = deferred();
   const h = await harness({stored: 's'.repeat(43), handler: async (path, options) =>

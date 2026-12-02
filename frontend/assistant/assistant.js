@@ -271,7 +271,7 @@
         // orb is thinking; it is never spoken and never fills the reply.
         const step = turn?.progress?.line;
         if (polling && turn?.status === 'pending' && step) stopTask.hidden = false;
-        if (polling && turn?.status === 'pending' && typeof step === 'string' && step
+        if (polling && !stopRequested && turn?.status === 'pending' && typeof step === 'string' && step
             && presenceState.state === 'thinking') caption.textContent = step;
         if (polling && turn?.status === 'pending' && turn.draft && turn.draft !== drafted) {
           if (!turn.draft.startsWith(drafted) && voiceOn()) voice.hush();   // the draft was rewritten
