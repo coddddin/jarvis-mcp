@@ -5,7 +5,7 @@
 (() => {
   const CHUNK = 250;  // characters per speak message; the server reads at most 1 KB per message
 
-  // handlers: {hello(status), state(state, error), transcript(text), frame(level, bins), error(code), closed()}
+  // handlers: {hello(status), state(state, error), transcript(text), sentence(index, text, duration), frame(level, bins), error(code), closed()}
   function connect(token, handlers) {
     let socket = null, open = false, closed = false;
     try {
@@ -26,6 +26,9 @@
         if (message.type === 'hello') handlers.hello?.(message);
         else if (message.type === 'state') handlers.state?.(message.state, message.error);
         else if (message.type === 'transcript' && typeof message.text === 'string') handlers.transcript?.(message.text);
+        else if (message.type === 'sentence' && Number.isInteger(message.index) && message.index >= 0
+          && typeof message.text === 'string' && Number.isFinite(message.duration_ms) && message.duration_ms >= 0)
+          handlers.sentence?.(message.index, message.text, message.duration_ms);
         else if (message.type === 'frame' && Array.isArray(message.bins)) handlers.frame?.(message.level, message.bins);
         else if (message.type === 'error') handlers.error?.(String(message.code || ''));
       };

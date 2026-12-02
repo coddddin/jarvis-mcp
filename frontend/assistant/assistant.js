@@ -9,7 +9,7 @@
   window.JarvisOrb.create($('orb'), presenceState);
   const caption = $('caption'), reply = $('reply'), sources = $('sources'), input = $('input'), mic = $('mic');
   const send = $('send'), presence = $('presenceText'), dot = $('presenceDot'), connectLink = $('connectLink');
-  const hint = $('hint');
+  const hint = $('hint'), spokenLine = $('spokenLine'), stopTask = $('stopTask');
   // Model-name button: the model that answers chat and voice (brain.js; the status line follows a switch).
   const brain = window.JarvisBrain?.create({button: $('modelButton'), panel: $('modelPanel'), token: () => token,
     onChange: selection => presenceState.setModel(selection.label)});
@@ -21,6 +21,11 @@
   let audio = null, token = null, conversation = null, pending = false, generation = 0;
   let resumePoll = null;  // set while a reply is pending; polling pauses while the tab is hidden
   let asked = 0, spokenTimer = null;  // the speaking look ends only for the answer that started it
+  let sentenceTimer = null, sentenceIndex = -1, stopRequested = false;
+  function clearSentence() {
+    clearTimeout(sentenceTimer); sentenceTimer = null; sentenceIndex = -1;
+    spokenLine.textContent = ''; spokenLine.hidden = true;
+  }
 
   // Send an event; the caption shows text, or the state's own caption when text is undefined.
   function go(event, text, detail) {
@@ -82,6 +87,7 @@
   }
 
   function disconnect() {
+    clearSentence(); stopTask.hidden = true; stopRequested = false;
     voice?.close(); voice = null; voiceReady = false; voiceListening = false;
     hint.textContent = HINTS.off;
     token = null; conversation = null; generation++;
@@ -170,6 +176,15 @@
         if (text.trim()) ask(text);
         else if (presenceState.state === 'idle') caption.textContent = '말소리를 듣지 못했어요. 다시 말해 주세요.';
       },
+      sentence: (index, text, duration) => {
+        if (version !== generation || voice !== client || voiceTurn !== asked || !text.trim()) return;
+        if (index <= sentenceIndex) return;
+        sentenceIndex = index;
+        spokenLine.textContent = text.slice(0, 500);
+        spokenLine.hidden = false;
+        clearTimeout(sentenceTimer);
+        sentenceTimer = setTimeout(() => {spokenLine.hidden = true; spokenLine.textContent = '';}, duration);
+      },
       frame: (level, bins) => {presenceState.setLevel(level); presenceState.setSpectrum(bins);},
       error: code => {
         const text = VOICE_ERRORS[code] || '음성 처리에 실패했어요.';
@@ -178,6 +193,7 @@
       closed: () => {
         if (voice !== client) return;
         voice = null; voiceReady = false;
+        clearSentence();
         if (voiceListening) {voiceListening = false; go('listenEnd');}
         hint.textContent = HINTS.off;
       },
@@ -194,6 +210,8 @@
       if (presenceState.state === 'listening') go('listenEnd', error ? VOICE_ERRORS[error] || HEARING : HEARING);
     }
     if (state === 'ready' && voiceSpoke && voiceTurn === asked && presenceState.state === 'speaking' && !pending) {
+      clearSentence();
+      voiceTurn = 0;
       go('spoken', '');
     }
   }
@@ -237,6 +255,7 @@
     let polling = true, timer = null, drafted = '';
     const turnNumber = ++asked;
     clearTimeout(spokenTimer);
+    clearSentence(); stopRequested = false; stopTask.hidden = true; stopTask.disabled = false;
     if (voiceOn()) {voice.hush(); voiceSpoke = false; voiceTurn = turnNumber;}
     input.value = '';
     showText('', false); sources.hidden = true;
@@ -251,6 +270,7 @@
         // A running task's progress (a web task's step) is a status, not reply text: the caption shows it while the
         // orb is thinking; it is never spoken and never fills the reply.
         const step = turn?.progress?.line;
+        if (polling && turn?.status === 'pending' && step) stopTask.hidden = false;
         if (polling && turn?.status === 'pending' && typeof step === 'string' && step
             && presenceState.state === 'thinking') caption.textContent = step;
         if (polling && turn?.status === 'pending' && turn.draft && turn.draft !== drafted) {
@@ -267,6 +287,7 @@
     try {
       const result = await api('/api/chat/conversations/' + identity + '/messages', {request_id: requestId, message: text, mode: 'auto'});
       polling = false; clearTimeout(timer); resumePoll = null;
+      stopTask.hidden = true; stopRequested = false; stopTask.disabled = false;
       if (version !== generation) return;
       const turn = result.turns.find(item => item.id === requestId);
       if (turn?.status === 'completed' && turn.assistant) {
@@ -287,6 +308,7 @@
       }
     } catch (error) {
       polling = false; clearTimeout(timer);
+      stopTask.hidden = true; stopRequested = false; stopTask.disabled = false;
       if (!input.value) input.value = text;  // first, so a disconnect (401) never loses the question
       if (voiceOn()) voice.hush();
       if (version !== generation) return;
@@ -326,6 +348,19 @@
   }
 
   $('composer').addEventListener('submit', event => {event.preventDefault(); ask(input.value);});
+  stopTask.addEventListener('click', async () => {
+    if (!pending || stopRequested || !conversation) return;
+    stopRequested = true; stopTask.disabled = true;
+    try {
+      const result = await api('/api/chat/stop', {});
+      if (!pending) return;
+      if (result.stopping) caption.textContent = '중지 요청을 보냈어요. 작업 종료를 기다리고 있어요.';
+      else {caption.textContent = '현재 중지할 웹 작업이 없어요.'; stopRequested = false; stopTask.disabled = false;}
+    } catch (error) {
+      if (token) caption.textContent = '중지 요청에 실패했어요. 다시 시도해 주세요.';
+      stopRequested = false; stopTask.disabled = false;
+    }
+  });
   input.addEventListener('input', warmChat);
   mic.addEventListener('click', () => (presenceState.state === 'listening' ? finishListening() : startListening()));
   $('suggestions').addEventListener('click', event => {
@@ -339,6 +374,7 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       stopListening();
+      clearSentence(); voiceTurn = 0;
       if (voiceOn()) {voice.cancel(); if (presenceState.state === 'speaking' && !pending) go('spoken', '');}
     }
     if (event.code === 'Space' && spaceIsFree() && !event.repeat) {
@@ -351,7 +387,7 @@
   });
   document.addEventListener('visibilitychange', () => {if (document.hidden) stopListening(); else if (resumePoll) resumePoll();});
   window.addEventListener('pagehide', () => {
-    stopListening(); voice?.close(); voice = null; generation++; token = null; resumePoll = null;
+    stopListening(); clearSentence(); voice?.close(); voice = null; generation++; token = null; resumePoll = null;
     window.JarvisConnection.publish?.(null);
   });
   window.JarvisConnection.subscribe?.(selected => {if (token && selected === null) disconnect();});

@@ -181,10 +181,15 @@ test('task progress shows as the caption while thinking, never as reply text and
   h.elements.input.value = '파이썬 최신 버전 찾아줘'; h.elements.composer.events.submit({preventDefault() {}}); await flush();
   await h.run();
   assert.equal(h.elements.caption.textContent, '페이지 여는 중: python.org');
+  assert.equal(h.elements.stopTask.hidden, false);
+  h.elements.stopTask.events.click(); await flush();
+  assert.ok(h.requests.some(request => request.path === '/api/chat/stop'));
+  assert.equal(h.elements.stopTask.disabled, false, 'a refused stop remains retryable');
   assert.equal(h.elements.reply.hidden, true, 'no reply text while only progress exists');
   assert.equal(h.orbCalls.at(-1), 'thinking', 'the orb keeps thinking: progress is not speech');
   answer.resolve([200, {turns: [{id: REQUEST, status: 'completed', assistant: '3.14.1 입니다.', sources: []}]}]); await flush();
   assert.equal(h.elements.reply.textContent, '3.14.1 입니다.');
+  assert.equal(h.elements.stopTask.hidden, true);
 });
 
 test('a failed turn is reported without a fake answer and pagehide stops polling', async () => {
@@ -400,7 +405,11 @@ test('push-to-talk: Space opens the native mic, release transcribes, the transcr
   assert.equal(h.socket.ops()[2], 'hush', 'an old reply stops before the new one is spoken');
   assert.equal(h.orbCalls.at(-1), 'speaking');
   h.socket.receive({type: 'state', state: 'speaking'});        // the service says so as soon as text is queued
+  h.socket.receive({type: 'sentence', index: 0, text: '오후 3시에 회의가 있어요.', duration_ms: 900});
+  assert.equal(h.elements.spokenLine.textContent, '오후 3시에 회의가 있어요.');
+  assert.equal(h.elements.reply.textContent, '오후 3시에 회의가 있어요.');
   await h.run();
+  assert.equal(h.elements.spokenLine.hidden, true);
   assert.equal(h.orbCalls.at(-1), 'speaking', 'the fallback timer leaves a reply that is being spoken alone');
   h.socket.receive({type: 'state', state: 'ready'}); await flush();
   assert.equal(h.orbCalls.at(-1), 'idle', 'the service says when speaking ended');
