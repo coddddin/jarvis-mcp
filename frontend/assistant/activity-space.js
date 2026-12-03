@@ -22,6 +22,7 @@
       return [Math.cos(angle) * ring * radius, elevation * radius, Math.sin(angle) * ring * radius];
     };
     function showDetail() {
+      for (const [id, button] of buttons) button.dataset.selected = id === selected ? 'true' : 'false';
       const node = graph.nodes.find(item => item.id === selected);
       if (!node) {detail.hidden = true; return;}
       const provider = graph.edges.find(edge => edge.to === node.id && edge.kind === 'provides');
@@ -50,6 +51,8 @@
           buttons.set(node.id, button);
         }
         button.dataset.kind = node.kind; button.dataset.state = node.state;
+        button.dataset.label = node.label;
+        button.dataset.selected = node.id === selected ? 'true' : 'false';
         button.textContent = node.label;
         button.setAttribute('aria-label', nameOf(node) + ' ' + node.label + ', ' + stateLabel[node.state]);
         node.element = button;
@@ -123,7 +126,7 @@
           : node.kind === 'mcp' ? '#6ce8bf' : node.kind === 'plugin' ? '#d393ff'
           : node.kind === 'skill' ? '#ff799a' : '#79bfff';
         ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 22; ctx.fill(); ctx.shadowBlur = 0;
-        node.element.style.left = p[0] + 'px'; node.element.style.top = p[1] + 18 + 'px';
+        node.element.style.left = p[0] + 'px'; node.element.style.top = p[1] + 'px';
       }
     }
     function openSpace() {

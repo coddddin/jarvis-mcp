@@ -33,6 +33,8 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   const toolButton = labels.children[2];
   labels.children[2].handlers.click();
   assert.equal(detail.hidden, false);
+  assert.equal(labels.children[2].dataset.selected, 'true');
+  assert.equal(labels.children[2].dataset.label, 'search');
   assert.match(detail.textContent, /지금 사용 중/);
   assert.match(detail.textContent, /Drive에서 제공/);
   view.setTurn({status: 'completed', tools: [{name: 'mcp:drive/search'}]});
