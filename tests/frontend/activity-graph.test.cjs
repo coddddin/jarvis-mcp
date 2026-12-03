@@ -7,10 +7,10 @@ const context = {window: {}};
 vm.runInNewContext(fs.readFileSync('frontend/assistant/activity-graph.js', 'utf8'), context);
 const build = (metadata, turn) => JSON.parse(JSON.stringify(context.window.JarvisActivityGraph.build(metadata, turn)));
 
-test('approved inventory becomes available nodes; actual calls and files are distinct', () => {
+test('approved inventory remains unverified until a call is observed', () => {
   const graph = build({capabilities: [{id: 'drive', label: 'Drive', kind: 'mcp', tools: ['search']}]},
     {status: 'pending', progress: {kind: 'tool', tool: 'mcp:drive/search'}, tools: [], sources: []});
-  assert.equal(graph.nodes.find(node => node.id === 'mcp:drive').state, 'available');
+  assert.equal(graph.nodes.find(node => node.id === 'mcp:drive').state, 'registered');
   assert.equal(graph.nodes.find(node => node.id === 'tool:mcp:drive/search').state, 'active');
   assert.ok(graph.edges.some(edge => edge.from === 'mcp:drive' && edge.to === 'tool:mcp:drive/search'));
   assert.equal(graph.nodes.some(node => node.kind === 'file'), false);

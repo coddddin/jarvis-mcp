@@ -6,7 +6,7 @@
     if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}};
     let metadata = null, turn = null, graph = {nodes: [], edges: []};
     let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0;
-    const stateLabel = {available: '접근 가능', used: '사용 기록', active: '지금 사용 중'};
+    const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중'};
     const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '파일'};
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const hash = id => [...id].reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) | 0, 7) >>> 0;

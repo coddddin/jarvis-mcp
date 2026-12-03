@@ -13,12 +13,12 @@
       const id = safe(item?.id), label = safe(item?.label);
       if (!id || !label || !['service', 'mcp', 'plugin', 'skill'].includes(item.kind)) continue;
       const serviceId = item.kind + ':' + id;
-      add({id: serviceId, kind: item.kind, label, state: 'available'});
+      add({id: serviceId, kind: item.kind, label, state: item.kind === 'mcp' ? 'registered' : 'available'});
       link('jarvis', serviceId, 'available');
       for (const name of Array.isArray(item.tools) ? item.tools : []) {
         if (!safe(name)) continue;
         const toolId = 'tool:' + (item.kind === 'mcp' ? 'mcp:' + id + '/' : '') + name;
-        add({id: toolId, kind: 'tool', label: name, state: 'available'});
+        add({id: toolId, kind: 'tool', label: name, state: item.kind === 'mcp' ? 'registered' : 'available'});
         link(serviceId, toolId, 'provides');
       }
     }
