@@ -128,7 +128,7 @@
     }
     function openSpace() {
       if (open) return;
-      open = true; space.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+      open = true; zoom = 1; space.hidden = false; toggle.setAttribute('aria-expanded', 'true');
       rebuild(); close.focus();
       onOpen?.();
       const tick = time => {
@@ -153,7 +153,7 @@
     toggle.addEventListener('click', () => open ? closeSpace() : openSpace());
     close.addEventListener('click', closeSpace);
     orb.addEventListener('wheel', event => {if (event.deltaY < 0) {event.preventDefault(); openSpace();}}, {passive: false});
-    canvas.addEventListener('wheel', event => {
+    space.addEventListener('wheel', event => {
       event.preventDefault(); zoom = Math.max(.35, Math.min(1.9, zoom - Math.sign(event.deltaY) * .18));
       if (zoom <= .35 && event.deltaY > 0) closeSpace(); else draw();
     }, {passive: false});

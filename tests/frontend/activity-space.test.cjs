@@ -45,8 +45,11 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   assert.deepEqual([labels.children[1].style.left, labels.children[1].style.top], priorPosition);
   canvas.handlers.pointerdown({clientX: 10, clientY: 10, pointerId: 1});
   canvas.handlers.pointermove({clientX: 40, clientY: 25});
-  for (let i = 0; i < 4; i++) canvas.handlers.wheel({deltaY: 1, preventDefault() {}});
+  for (let i = 0; i < 4; i++) space.handlers.wheel({deltaY: 1, preventDefault() {}});
   assert.equal(space.hidden, true);
   assert.equal(detail.hidden, true);
   assert.equal(toggle['aria-expanded'], 'false');
+  orb.handlers.wheel({deltaY: -1, preventDefault() {}});
+  space.handlers.wheel({deltaY: 1, preventDefault() {}});
+  assert.equal(space.hidden, false);
 });
