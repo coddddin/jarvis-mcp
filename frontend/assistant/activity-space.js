@@ -143,7 +143,7 @@
         if (!open) return;
         if (!document.hidden && time - lastFrame >= 40) {
           lastFrame = time;
-          if (!drag) yaw += .002;
+          if (!pointers.size && !selected) yaw += .002;
           draw();
         }
         frame = requestAnimationFrame(tick);
