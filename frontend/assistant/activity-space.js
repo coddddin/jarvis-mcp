@@ -156,9 +156,12 @@
     toggle.addEventListener('click', () => open ? closeSpace() : openSpace());
     close.addEventListener('click', closeSpace);
     orb.addEventListener('wheel', event => {if (event.deltaY < 0) {event.preventDefault(); openSpace();}}, {passive: false});
+    function adjustZoom(change) {
+      zoom = Math.max(.35, Math.min(1.9, zoom + change));
+      if (zoom <= .35 && change < 0) closeSpace(); else draw();
+    }
     space.addEventListener('wheel', event => {
-      event.preventDefault(); zoom = Math.max(.35, Math.min(1.9, zoom - Math.sign(event.deltaY) * .18));
-      if (zoom <= .35 && event.deltaY > 0) closeSpace(); else draw();
+      event.preventDefault(); adjustZoom(-Math.sign(event.deltaY) * .18);
     }, {passive: false});
     canvas.addEventListener('pointerdown', event => {drag = [event.clientX, event.clientY]; canvas.setPointerCapture?.(event.pointerId);});
     canvas.addEventListener('pointermove', event => {
@@ -168,7 +171,20 @@
     });
     canvas.addEventListener('pointerup', () => {drag = null;});
     window.addEventListener('resize', draw);
-    document.addEventListener('keydown', event => {if (open && event.key === 'Escape') closeSpace();});
+    document.addEventListener('keydown', event => {
+      if (!open) return;
+      if (event.key === 'Escape') {closeSpace(); return;}
+      if (['+', '=', '-', '_'].includes(event.key)) {
+        event.preventDefault(); adjustZoom(['+', '='].includes(event.key) ? .18 : -.18);
+      } else if (event.key.startsWith('Arrow')) {
+        event.preventDefault();
+        if (event.key === 'ArrowLeft') yaw -= .12;
+        if (event.key === 'ArrowRight') yaw += .12;
+        if (event.key === 'ArrowUp') pitch = Math.max(-1.1, pitch - .12);
+        if (event.key === 'ArrowDown') pitch = Math.min(1.1, pitch + .12);
+        draw();
+      }
+    });
     return {setMetadata(value) {metadata = value; rebuild();}, setTurn(value) {turn = value; rebuild();},
       close: closeSpace, isOpen: () => open};
   }

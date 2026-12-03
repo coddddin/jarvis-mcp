@@ -17,8 +17,10 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   const canvas = Object.assign(element(), {getContext: () => ctx});
   const labels = element(), detail = element(), toggle = element(), close = element(), orb = element();
   detail.hidden = true;
+  const documentHandlers = {};
   const context = {window: {devicePixelRatio: 1, matchMedia: () => ({matches: true}), addEventListener() {}},
-    document: {createElement: element, addEventListener() {}}, requestAnimationFrame: () => 1,
+    document: {createElement: element, addEventListener(name, handler) {documentHandlers[name] = handler;}},
+    requestAnimationFrame: () => 1,
     cancelAnimationFrame() {}};
   vm.createContext(context);
   vm.runInContext(fs.readFileSync('frontend/assistant/activity-graph.js', 'utf8'), context);
@@ -54,4 +56,9 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   orb.handlers.wheel({deltaY: -1, preventDefault() {}});
   space.handlers.wheel({deltaY: 1, preventDefault() {}});
   assert.equal(space.hidden, false);
+  const beforeKeyTurn = labels.children[1].style.left;
+  documentHandlers.keydown({key: 'ArrowRight', preventDefault() {}});
+  assert.notEqual(labels.children[1].style.left, beforeKeyTurn);
+  for (let i = 0; i < 4; i++) documentHandlers.keydown({key: '-', preventDefault() {}});
+  assert.equal(space.hidden, true);
 });
