@@ -5,7 +5,7 @@
     const ctx = canvas.getContext('2d');
     if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}};
     let metadata = null, turn = null, graph = {nodes: [], edges: []};
-    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null;
+    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0;
     const stateLabel = {available: '접근 가능', used: '사용 기록', active: '지금 사용 중'};
     const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '파일'};
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -85,8 +85,17 @@
       if (open) return;
       open = true; space.hidden = false; toggle.setAttribute('aria-expanded', 'true');
       rebuild(); close.focus();
-      const tick = () => {if (!open) return; if (!drag) yaw += .00045; draw(); if (!reduced) frame = requestAnimationFrame(tick);};
-      tick();
+      const tick = time => {
+        if (!open) return;
+        if (!document.hidden && time - lastFrame >= 40) {
+          lastFrame = time;
+          if (!drag) yaw += .002;
+          draw();
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      draw();
+      if (!reduced) frame = requestAnimationFrame(tick);
     }
     function closeSpace() {
       if (!open) return;
