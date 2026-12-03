@@ -57,3 +57,10 @@ test('completed calls stay visible while a multi-step task continues', () => {
   assert.equal(graph.nodes.find(node => node.id === 'tool:search_public_web').state, 'used');
   assert.equal(graph.nodes.find(node => node.id === 'tool:read_public_web_page').state, 'active');
 });
+
+test('long local file paths remain visible without accepting unbounded data', () => {
+  const longPath = 'C:/workspace/' + 'a'.repeat(220) + '/note.md';
+  const graph = build(null, {sources: [{path: longPath}, {path: 'b'.repeat(600)}]});
+  assert.ok(graph.nodes.some(node => node.id === 'file:' + longPath));
+  assert.equal(graph.nodes.filter(node => node.kind === 'file').length, 1);
+});

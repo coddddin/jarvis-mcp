@@ -3,6 +3,7 @@
 // Names and source paths are structured fields; tool trace detail and model output never become graph nodes.
 (() => {
   const safe = value => typeof value === 'string' && value.length > 0 && value.length <= 160 ? value : null;
+  const safePath = value => typeof value === 'string' && value.length > 0 && value.length <= 512 ? value : null;
   function build(metadata, turn) {
     const nodes = [{id: 'jarvis', kind: 'core', label: 'JARVIS', state: 'available'}], edges = [];
     const byId = new Map(nodes.map(node => [node.id, node]));
@@ -35,7 +36,7 @@
       link('jarvis', id, 'called');
     }
     for (const source of Array.isArray(turn?.sources) ? turn.sources : []) {
-      const path = safe(source?.path);
+      const path = safePath(source?.path);
       if (!path) continue;
       const id = 'file:' + path;
       add({id, kind: 'file', label: path, state: 'used'});
@@ -45,7 +46,7 @@
       const name = safe(tool?.name);
       if (!name) continue;
       for (const file of Array.isArray(tool.files) ? tool.files : []) {
-        const path = safe(file?.path);
+        const path = safePath(file?.path);
         if (!path || file?.action !== 'saved') continue;
         const id = 'file:' + path;
         add({id, kind: 'file', label: path, state: 'used', action: 'saved'});
