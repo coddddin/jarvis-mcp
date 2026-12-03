@@ -21,6 +21,8 @@ test('only recorded source paths become file nodes; trace detail never enters th
     tools: [{name: 'search_obsidian_vault', status: 'ok', detail: 'private excerpt'}],
     sources: [{path: 'JARVIS-Vault/meeting.md'}]});
   assert.equal(graph.nodes.find(node => node.id === 'file:JARVIS-Vault/meeting.md').state, 'used');
+  assert.ok(graph.edges.some(edge => edge.from === 'tool:search_obsidian_vault' &&
+    edge.to === 'file:JARVIS-Vault/meeting.md' && edge.kind === 'source'));
   assert.equal(JSON.stringify(graph).includes('private excerpt'), false);
   assert.equal(graph.nodes.some(node => node.kind === 'plugin' || node.kind === 'skill'), false);
 });

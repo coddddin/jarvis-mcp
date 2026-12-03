@@ -13,10 +13,10 @@
     const nameOf = node => node.kind === 'file' ? (node.action === 'saved' ? '저장한 파일' : '참고한 파일') : kindLabel[node.kind];
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const hash = id => [...id].reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) | 0, 7) >>> 0;
-    const position = (node, index, count) => {
+    const position = node => {
       if (node.kind === 'core') return [0, 0, 0];
-      const angle = index * 2.399963 + hash(node.id) % 100 / 100;
-      const elevation = 1 - 2 * ((index + .5) / Math.max(count, 1));
+      const angle = hash(node.id) / 4294967296 * Math.PI * 2;
+      const elevation = (hash([...node.id].reverse().join('')) / 4294967296 - .5) * 1.7;
       const radius = node.kind === 'file' ? 3.7 : node.kind === 'tool' ? 3.1 : 2.15;
       const ring = Math.sqrt(1 - elevation * elevation);
       return [Math.cos(angle) * ring * radius, elevation * radius, Math.sin(angle) * ring * radius];
@@ -27,15 +27,18 @@
       const provider = graph.edges.find(edge => edge.to === node.id && edge.kind === 'provides');
       const parent = provider && graph.nodes.find(item => item.id === provider.from);
       const called = graph.edges.some(edge => edge.to === node.id && edge.kind === 'called');
+      const fileEdge = node.kind === 'file' && graph.edges.find(edge => edge.to === node.id &&
+        ['source', 'saved'].includes(edge.kind));
+      const fileTool = fileEdge && graph.nodes.find(item => item.id === fileEdge.from && item.kind === 'tool');
       detail.textContent = [nameOf(node) + ' · ' + node.label, stateLabel[node.state],
         parent && parent.label + '에서 제공', called && (node.state === 'active' ? '자비스가 지금 호출 중' : '이 대화에서 호출함'),
-        node.kind === 'file' && (node.action === 'saved' ? '다운로드 도구가 저장함' : '대화의 참고 출처에 기록됨')].filter(Boolean).join(' · ');
+        fileTool && fileTool.label + (node.action === 'saved' ? '가 저장함' : '가 참고함'),
+        node.kind === 'file' && !fileTool && '대화의 참고 출처에 기록됨'].filter(Boolean).join(' · ');
       detail.hidden = false;
     }
     function rebuild() {
       graph = window.JarvisActivityGraph.build(metadata, turn);
-      const count = graph.nodes.length - 1;
-      graph.nodes.forEach((node, index) => {node.p = position(node, index - 1, count);});
+      graph.nodes.forEach(node => {node.p = position(node);});
       const next = new Set(graph.nodes.map(node => node.id));
       for (const id of buttons.keys()) if (!next.has(id)) buttons.delete(id);
       const elements = graph.nodes.map(node => {

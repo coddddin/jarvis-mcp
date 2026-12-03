@@ -27,6 +27,7 @@
     const called = Array.isArray(turn?.tools) ? turn.tools : [];
     const recent = turn?.status === 'pending' && ['tool', 'web'].includes(turn.progress?.kind)
       && Array.isArray(turn.progress.calls) ? turn.progress.calls : [];
+    const noteSearch = called.some(tool => tool?.name === 'search_obsidian_vault' && tool.status === 'ok');
     for (const name of [...called.map(tool => tool?.name), ...recent, active].filter(safe)) {
       const id = 'tool:' + name;
       add({id, kind: 'tool', label: name, state: 'available'});
@@ -38,7 +39,7 @@
       if (!path) continue;
       const id = 'file:' + path;
       add({id, kind: 'file', label: path, state: 'used'});
-      link('jarvis', id, 'source');
+      link(noteSearch ? 'tool:search_obsidian_vault' : 'jarvis', id, 'source');
     }
     for (const tool of called) {
       const name = safe(tool?.name);

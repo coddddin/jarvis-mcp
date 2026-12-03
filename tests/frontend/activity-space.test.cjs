@@ -38,6 +38,11 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   view.setTurn({status: 'completed', tools: [{name: 'mcp:drive/search'}]});
   assert.equal(labels.children[2], toolButton);
   assert.match(detail.textContent, /이 대화에서 호출함/);
+  const priorPosition = [labels.children[1].style.left, labels.children[1].style.top];
+  view.setMetadata({capabilities: [
+    {id: 'drive', label: 'Drive', kind: 'mcp', tools: ['search']},
+    {id: 'vault', label: 'Vault', kind: 'plugin', tools: ['read_note']}]});
+  assert.deepEqual([labels.children[1].style.left, labels.children[1].style.top], priorPosition);
   canvas.handlers.pointerdown({clientX: 10, clientY: 10, pointerId: 1});
   canvas.handlers.pointermove({clientX: 40, clientY: 25});
   for (let i = 0; i < 4; i++) canvas.handlers.wheel({deltaY: 1, preventDefault() {}});
