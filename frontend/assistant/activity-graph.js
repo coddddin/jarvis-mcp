@@ -28,8 +28,11 @@
     const called = Array.isArray(turn?.tools) ? turn.tools : [];
     const recent = turn?.status === 'pending' && ['tool', 'web'].includes(turn.progress?.kind)
       && Array.isArray(turn.progress.calls) ? turn.progress.calls : [];
+    const inProgressFiles = turn?.status === 'pending' && Array.isArray(turn.progress?.files)
+      ? turn.progress.files : [];
     const noteSearch = called.some(tool => tool?.name === 'search_obsidian_vault' && tool.status === 'ok');
-    for (const name of [...called.map(tool => tool?.name), ...recent, active].filter(safe)) {
+    for (const name of [...called.map(tool => tool?.name), ...recent,
+      ...inProgressFiles.map(file => file?.tool), active].filter(safe)) {
       const id = 'tool:' + name;
       add({id, kind: 'tool', label: name, state: 'available'});
       byId.get(id).state = name === active ? 'active' : 'used';
@@ -42,16 +45,16 @@
       add({id, kind: 'file', label: path, state: 'used'});
       link(noteSearch ? 'tool:search_obsidian_vault' : 'jarvis', id, 'source');
     }
-    for (const tool of called) {
-      const name = safe(tool?.name);
+    const fileRecords = [...called.flatMap(tool => (Array.isArray(tool?.files) ? tool.files : [])
+      .map(file => ({...file, tool: tool.name}))), ...inProgressFiles];
+    for (const file of fileRecords) {
+      const name = safe(file?.tool);
       if (!name) continue;
-      for (const file of Array.isArray(tool.files) ? tool.files : []) {
-        const path = safePath(file?.path);
-        if (!path || !['saved', 'passed'].includes(file?.action)) continue;
-        const id = 'file:' + path;
-        add({id, kind: 'file', label: path, state: 'used', action: file.action});
-        link('tool:' + name, id, file.action);
-      }
+      const path = safePath(file?.path);
+      if (!path || !['saved', 'passed'].includes(file?.action)) continue;
+      const id = 'file:' + path;
+      add({id, kind: 'file', label: path, state: 'used', action: file.action});
+      link('tool:' + name, id, file.action);
     }
     return {nodes, edges};
   }

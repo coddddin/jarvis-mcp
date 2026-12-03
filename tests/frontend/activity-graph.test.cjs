@@ -59,6 +59,13 @@ test('a guarded MCP path is linked as passed, without claiming a file read', () 
     edge.to === 'file:C:/workspace/app.exe' && edge.kind === 'passed'));
 });
 
+test('file links appear while a multi-step task is still pending', () => {
+  const graph = build(null, {status: 'pending', progress: {kind: 'tool', tool: '', calls: [],
+    files: [{tool: 'mcp:paths/open_binary', path: 'C:/workspace/app.exe', action: 'passed'}]}});
+  assert.ok(graph.edges.some(edge => edge.from === 'tool:mcp:paths/open_binary' &&
+    edge.to === 'file:C:/workspace/app.exe' && edge.kind === 'passed'));
+});
+
 test('completed calls stay visible while a multi-step task continues', () => {
   const graph = build({capabilities: []}, {status: 'pending', tools: [], progress: {
     kind: 'web', tool: 'read_public_web_page', calls: ['search_public_web']}});

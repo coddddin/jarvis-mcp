@@ -59,7 +59,7 @@ def test_a_web_request_reports_structured_progress_and_never_touches_the_draft(s
     assert progress[0] == {'kind': 'web', 'phase': 'search', 'tool': 'search_public_web',
                            'line': '검색 중: 제주 날씨', 'step': 1,
                            'step_limit': web_agent.MAX_CALLS, 'pages_read': 0, 'page_limit': web_agent.MAX_PAGES,
-                           'host': '', 'hosts': [], 'recent': ['검색 중: 제주 날씨'], 'calls': []}
+                           'host': '', 'hosts': [], 'recent': ['검색 중: 제주 날씨'], 'calls': [], 'files': []}
     assert progress[1]['calls'] == ['search_public_web']
     assert progress[2]['phase'] == 'page' and progress[2]['host'] == 'www.weather.go.kr'
     assert progress[2]['tool'] == 'read_public_web_page'
@@ -207,6 +207,16 @@ def test_progress_stays_under_the_store_limit_with_long_korean_lines_and_many_ho
                                 'trace': {'status': 'ok', 'files': []}}, '받은 파일: ' + '한글파일이름' * 30)
     assert len(json.dumps(value, ensure_ascii=False).encode()) <= WebProgress.BYTES < ChatStore.PROGRESS_BYTES
     assert value['pages_read'] == 10 and value['line'].startswith('받은 파일: ') and len(value['line']) <= 120
+
+
+def test_saved_download_is_visible_in_progress_without_a_quarantine_path():
+    from jarvis.app.chat import WebProgress
+    tracker = WebProgress()
+    tracker.update({'phase': 'start', 'step': 1, 'tool': 'download'}, '받는 중')
+    value = tracker.update({'phase': 'done', 'step': 1, 'tool': 'download', 'trace': {'status': 'ok',
+        'files': [{'status': 'saved', 'path': 'C:/workspace/downloads/a.csv'},
+                  {'status': 'unscanned', 'path': 'C:/quarantine/b.csv'}]}}, None)
+    assert value['files'] == [{'tool': 'web_download', 'path': 'C:/workspace/downloads/a.csv', 'action': 'saved'}]
 
 
 def test_a_failed_progress_write_never_ends_the_web_task(service, monkeypatch):

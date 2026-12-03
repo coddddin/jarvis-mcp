@@ -265,7 +265,8 @@ class ToolAgent:
             if on_progress is not None:
                 on_progress({'phase': 'done', 'step': calls, 'tool': tool,
                              'trace': {'status': 'ok' if trace['status'] == 'ok' else 'failed',
-                                       'reason': trace['detail'][:200] if trace['status'] != 'ok' else ''}})
+                                       'reason': trace['detail'][:200] if trace['status'] != 'ok' else '',
+                                       **({'files': trace['files']} if trace.get('files') else {})}})
             if self.session.process is None:             # a stuck call ended the session: nothing more can run
                 return self._finish(traces, calls, '', 'failed', '도구 서버가 멈춰 작업을 끝냈습니다: ' + trace['detail'][:160])
 

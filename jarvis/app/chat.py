@@ -113,6 +113,7 @@ class WebProgress:
     RECENT = 6
     CALLS = 12
     HOSTS = 10
+    FILES = 4
     LINE_CHARS = 120
     BYTES = 3500                     # under ChatStore.PROGRESS_BYTES even after redaction markers
     TOOL_NAMES = {'search': 'search_public_web', 'open': 'read_public_web_page',
@@ -121,7 +122,7 @@ class WebProgress:
     def __init__(self):
         self.value = {'kind': 'web', 'phase': 'search', 'tool': '', 'line': '', 'step': 0, 'step_limit': web_agent.MAX_CALLS,
                       'pages_read': 0, 'page_limit': web_agent.MAX_PAGES, 'host': '', 'hosts': [],
-                      'recent': [], 'calls': []}
+                      'recent': [], 'calls': [], 'files': []}
 
     def update(self, event, line):
         """Apply one agent progress event; returns the new value, or None when nothing visible changed."""
@@ -148,14 +149,20 @@ class WebProgress:
             name = self.TOOL_NAMES.get(tool)
             if name and name not in value['calls']:
                 value['calls'] = (value['calls'] + [name])[-self.CALLS:]
+            if tool == 'download':
+                for item in trace.get('files') or []:
+                    if (isinstance(item, dict) and item.get('status') == 'saved'
+                            and isinstance(item.get('path'), str) and 0 < len(item['path']) <= 512):
+                        value['files'] = (value['files'] + [{'tool': 'web_download', 'path': item['path'],
+                                                             'action': 'saved'}])[-self.FILES:]
         if line:
             value['line'] = redact(line)[:self.LINE_CHARS]
             value['recent'] = (value['recent'] + [value['line']])[-self.RECENT:]
         # Korean text is 3 bytes a character: drop the oldest recent lines, then hosts, until it fits.
-        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['hosts']):
-            (value['recent'] if value['recent'] else value['hosts']).pop(0)
+        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['hosts'] or value['files']):
+            (value['recent'] if value['recent'] else value['hosts'] if value['hosts'] else value['files']).pop(0)
         return {**value, 'hosts': list(value['hosts']), 'recent': list(value['recent']),
-                'calls': list(value['calls'])}
+                'calls': list(value['calls']), 'files': list(value['files'])}
 
 
 class ToolProgress:
@@ -163,12 +170,13 @@ class ToolProgress:
     call/failed, the current Korean line, step of the call cap, the tool being called and the last few lines."""
     RECENT = 6
     CALLS = 12
+    FILES = 4
     LINE_CHARS = 120
     BYTES = 3500                     # under ChatStore.PROGRESS_BYTES even after redaction markers
 
     def __init__(self):
         self.value = {'kind': 'tool', 'phase': 'call', 'line': '', 'step': 0, 'step_limit': tool_agent.MAX_CALLS,
-                      'tool': '', 'recent': [], 'calls': []}
+                      'tool': '', 'recent': [], 'calls': [], 'files': []}
 
     def update(self, event, line):
         """Apply one agent progress event; returns the new value, or None when nothing visible changed."""
@@ -187,12 +195,19 @@ class ToolProgress:
             name = str(event.get('tool') or '')[:120]
             if name and name not in value['calls']:
                 value['calls'] = (value['calls'] + [name])[-self.CALLS:]
+            if trace.get('status') == 'ok':
+                for item in trace.get('files') or []:
+                    if (isinstance(item, dict) and item.get('action') == 'passed'
+                            and isinstance(item.get('path'), str) and 0 < len(item['path']) <= 512):
+                        value['files'] = (value['files'] + [{'tool': name, 'path': item['path'],
+                                                             'action': 'passed'}])[-self.FILES:]
         if line:
             value['line'] = redact(line)[:self.LINE_CHARS]
             value['recent'] = (value['recent'] + [value['line']])[-self.RECENT:]
-        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and value['recent']:
-            value['recent'].pop(0)
-        return {**value, 'recent': list(value['recent']), 'calls': list(value['calls'])}
+        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['files']):
+            (value['recent'] if value['recent'] else value['files']).pop(0)
+        return {**value, 'recent': list(value['recent']), 'calls': list(value['calls']),
+                'files': list(value['files'])}
 
 
 class ChatService:
