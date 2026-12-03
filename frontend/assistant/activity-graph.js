@@ -31,11 +31,18 @@
     const inProgressFiles = turn?.status === 'pending' && Array.isArray(turn.progress?.files)
       ? turn.progress.files : [];
     const noteSearch = called.some(tool => tool?.name === 'search_obsidian_vault' && tool.status === 'ok');
+    const failed = new Set();
+    for (const tool of called) {
+      if (!safe(tool?.name)) continue;
+      if (['error', 'failed'].includes(tool.status)) failed.add(tool.name); else failed.delete(tool.name);
+    }
+    if (turn?.status === 'pending' && Array.isArray(turn.progress?.failed))
+      for (const name of turn.progress.failed) if (safe(name)) failed.add(name);
     for (const name of [...called.map(tool => tool?.name), ...recent,
       ...inProgressFiles.map(file => file?.tool), active].filter(safe)) {
       const id = 'tool:' + name;
       add({id, kind: 'tool', label: name, state: 'available'});
-      byId.get(id).state = name === active ? 'active' : 'used';
+      byId.get(id).state = name === active ? 'active' : failed.has(name) ? 'failed' : 'used';
       link('jarvis', id, 'called');
     }
     for (const source of Array.isArray(turn?.sources) ? turn.sources : []) {

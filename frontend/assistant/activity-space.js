@@ -8,7 +8,7 @@
     let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0, pulse = 0;
     const buttons = new Map();
     let renderedIds = '';
-    const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중'};
+    const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중', failed: '호출 실패'};
     const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '파일'};
     const nameOf = node => node.kind === 'file' ? (node.action === 'saved' ? '저장한 파일'
       : node.action === 'passed' ? '도구에 전달한 경로' : '참고한 파일') : kindLabel[node.kind];
@@ -112,7 +112,7 @@
         const a = points.get(edge.from), b = points.get(edge.to);
         if (!a || !b) continue;
         ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-        ctx.strokeStyle = edge.kind === 'called' ? '#ffe28aaa'
+        ctx.strokeStyle = edge.kind === 'called' ? (nodeById.get(edge.to)?.state === 'failed' ? '#ff6f87aa' : '#ffe28aaa')
           : ['source', 'saved', 'passed'].includes(edge.kind) ? '#ffb56b99' : '#80d8ff55';
         ctx.lineWidth = edge.kind === 'called' ? 2 : 1; ctx.stroke();
         if (edge.kind === 'called' && nodeById.get(edge.to)?.state === 'active') {
@@ -125,7 +125,7 @@
       for (const node of graph.nodes) {
         const p = points.get(node.id), radius = (node.kind === 'core' ? 12 : node.state === 'active' ? 8 : 5) * p[2];
         ctx.beginPath(); ctx.arc(p[0], p[1], radius, 0, Math.PI * 2);
-        ctx.fillStyle = node.state === 'active' ? '#ffe28a' : node.kind === 'file' ? '#ffb56b'
+        ctx.fillStyle = node.state === 'active' ? '#ffe28a' : node.state === 'failed' ? '#ff6f87' : node.kind === 'file' ? '#ffb56b'
           : node.kind === 'mcp' ? '#6ce8bf' : node.kind === 'plugin' ? '#d393ff'
           : node.kind === 'skill' ? '#ff799a' : '#79bfff';
         ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 22; ctx.fill(); ctx.shadowBlur = 0;

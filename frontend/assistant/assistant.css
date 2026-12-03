@@ -204,13 +204,15 @@ button:disabled, input:disabled { opacity: .45; cursor: not-allowed; }
   border-radius: 999px; color: #e9f4ff; background: #07152bea; box-shadow: 0 0 20px #396dd855;
   font-family: inherit; font-size: 11px; line-height: 1.4; visibility: hidden; pointer-events: none; }
 .activity-label:is([data-kind="core"], [data-kind="service"], [data-kind="mcp"],
-  [data-kind="plugin"], [data-kind="skill"], [data-state="active"], [data-state="used"], [data-selected="true"],
+  [data-kind="plugin"], [data-kind="skill"], [data-state="active"], [data-state="used"],
+  [data-state="failed"], [data-selected="true"],
   :hover, :focus-visible)::after { visibility: visible; }
 .activity-label[data-kind="mcp"]::after { border-color: #70eac2aa; }
 .activity-label[data-kind="plugin"]::after { border-color: #d393ffaa; }
 .activity-label[data-kind="skill"]::after { border-color: #ff799baa; }
 .activity-label[data-kind="file"]::after { border-color: #ffba71aa; }
 .activity-label[data-state="active"]::after { border-color: #fff1ad; box-shadow: 0 0 28px #ffe274aa; }
+.activity-label[data-state="failed"]::after { border-color: #ff6f87; box-shadow: 0 0 24px #ff416755; }
 .graph-close { position: absolute; top: 18px; left: 18px; border: 1px solid #93d8ff88;
   border-radius: 999px; padding: 9px 16px; color: #e9f4ff; background: #07152bdc; cursor: pointer; }
 .graph-detail { position: absolute; right: 20px; bottom: 20px; width: min(320px, calc(100vw - 40px));

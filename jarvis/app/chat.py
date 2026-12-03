@@ -122,7 +122,7 @@ class WebProgress:
     def __init__(self):
         self.value = {'kind': 'web', 'phase': 'search', 'tool': '', 'line': '', 'step': 0, 'step_limit': web_agent.MAX_CALLS,
                       'pages_read': 0, 'page_limit': web_agent.MAX_PAGES, 'host': '', 'hosts': [],
-                      'recent': [], 'calls': [], 'files': []}
+                      'recent': [], 'calls': [], 'failed': [], 'files': []}
 
     def update(self, event, line):
         """Apply one agent progress event; returns the new value, or None when nothing visible changed."""
@@ -149,6 +149,10 @@ class WebProgress:
             name = self.TOOL_NAMES.get(tool)
             if name and name not in value['calls']:
                 value['calls'] = (value['calls'] + [name])[-self.CALLS:]
+            if name and trace.get('status') in ('ok', 'failed'):
+                value['failed'] = [item for item in value['failed'] if item != name]
+                if trace.get('status') == 'failed':
+                    value['failed'] = (value['failed'] + [name])[-self.CALLS:]
             if tool == 'download':
                 for item in trace.get('files') or []:
                     if (isinstance(item, dict) and item.get('status') == 'saved'
@@ -162,7 +166,7 @@ class WebProgress:
         while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['hosts'] or value['files']):
             (value['recent'] if value['recent'] else value['hosts'] if value['hosts'] else value['files']).pop(0)
         return {**value, 'hosts': list(value['hosts']), 'recent': list(value['recent']),
-                'calls': list(value['calls']), 'files': list(value['files'])}
+                'calls': list(value['calls']), 'failed': list(value['failed']), 'files': list(value['files'])}
 
 
 class ToolProgress:
@@ -176,7 +180,7 @@ class ToolProgress:
 
     def __init__(self):
         self.value = {'kind': 'tool', 'phase': 'call', 'line': '', 'step': 0, 'step_limit': tool_agent.MAX_CALLS,
-                      'tool': '', 'recent': [], 'calls': [], 'files': []}
+                      'tool': '', 'recent': [], 'calls': [], 'failed': [], 'files': []}
 
     def update(self, event, line):
         """Apply one agent progress event; returns the new value, or None when nothing visible changed."""
@@ -195,6 +199,10 @@ class ToolProgress:
             name = str(event.get('tool') or '')[:120]
             if name and name not in value['calls']:
                 value['calls'] = (value['calls'] + [name])[-self.CALLS:]
+            if name:
+                value['failed'] = [item for item in value['failed'] if item != name]
+                if trace.get('status') == 'failed':
+                    value['failed'] = (value['failed'] + [name])[-self.CALLS:]
             if trace.get('status') == 'ok':
                 for item in trace.get('files') or []:
                     if (isinstance(item, dict) and item.get('action') == 'passed'
@@ -207,6 +215,7 @@ class ToolProgress:
         while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['files']):
             (value['recent'] if value['recent'] else value['files']).pop(0)
         return {**value, 'recent': list(value['recent']), 'calls': list(value['calls']),
+                'failed': list(value['failed']),
                 'files': list(value['files'])}
 
 

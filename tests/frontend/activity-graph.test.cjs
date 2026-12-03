@@ -66,6 +66,14 @@ test('file links appear while a multi-step task is still pending', () => {
     edge.to === 'file:C:/workspace/app.exe' && edge.kind === 'passed'));
 });
 
+test('failed calls are not shown as successful use', () => {
+  const pending = build(null, {status: 'pending', progress: {kind: 'tool', calls: ['mcp:demo/read'],
+    failed: ['mcp:demo/read']}});
+  assert.equal(pending.nodes.find(node => node.id === 'tool:mcp:demo/read').state, 'failed');
+  const done = build(null, {status: 'completed', tools: [{name: 'mcp:demo/read', status: 'error'}]});
+  assert.equal(done.nodes.find(node => node.id === 'tool:mcp:demo/read').state, 'failed');
+});
+
 test('completed calls stay visible while a multi-step task continues', () => {
   const graph = build({capabilities: []}, {status: 'pending', tools: [], progress: {
     kind: 'web', tool: 'read_public_web_page', calls: ['search_public_web']}});
