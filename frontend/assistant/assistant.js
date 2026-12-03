@@ -11,7 +11,19 @@
   const send = $('send'), presence = $('presenceText'), dot = $('presenceDot'), connectLink = $('connectLink');
   const hint = $('hint'), spokenLine = $('spokenLine'), stopTask = $('stopTask');
   const activitySpace = window.JarvisActivitySpace?.create({space: $('activitySpace'), canvas: $('activityCanvas'),
-    labels: $('activityLabels'), detail: $('graphDetail'), toggle: $('graphToggle'), close: $('graphClose'), orb: $('knowledgeExpand')});
+    labels: $('activityLabels'), detail: $('graphDetail'), toggle: $('graphToggle'), close: $('graphClose'), orb: $('knowledgeExpand'),
+    onOpen: () => {capabilityRefreshEpoch++; refreshCapabilities(capabilityRefreshEpoch);},
+    onClose: () => {capabilityRefreshEpoch++; clearTimeout(capabilityTimer);}});
+  let capabilityRefreshEpoch = 0, capabilityTimer = null;
+  async function refreshCapabilities(epoch) {
+    if (!token || !activitySpace?.isOpen() || epoch !== capabilityRefreshEpoch) return;
+    try {
+      const metadata = await api('/api/chat/conversations');
+      if (epoch === capabilityRefreshEpoch && activitySpace.isOpen()) activitySpace.setMetadata(metadata);
+    } catch (_) { /* a temporary status failure leaves the last observed inventory visible */ }
+    if (token && epoch === capabilityRefreshEpoch && activitySpace.isOpen())
+      capabilityTimer = setTimeout(() => refreshCapabilities(epoch), 10000);
+  }
   function showActivity(turn) {
     activitySpace?.setTurn(turn);
   }

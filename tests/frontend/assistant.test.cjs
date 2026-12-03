@@ -20,7 +20,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => resolve =
 const source = (changes = {}) => ({note_id: 'm', title: '프로젝트 회의록', path: 'JARVIS-Vault/m.md', line_start: 1, line_end: 13, cited: true, ...changes});
 
 async function harness({hash = '', stored = null, handler, mic = false, audioFails = false, desktop = null,
-                        voice = false} = {}) {
+                        voice = false, graph = false} = {}) {
   const track = {stopped: false, stop() {this.stopped = true;}};
   const ids = [...fs.readFileSync('frontend/assistant/index.html', 'utf8').matchAll(/id="([^"]+)"/g)].map(m => m[1]);
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
@@ -57,6 +57,10 @@ async function harness({hash = '', stored = null, handler, mic = false, audioFai
   };
   context.window = {addEventListener: (name, fn) => winEvents[name] = fn,
     JarvisOrb: {create: (canvas, presence) => {presence.subscribe(state => orbCalls.push(state)); return {ok: true};}}};
+  const graphView = {metadata: [], opened: false, setMetadata(value) {this.metadata.push(value);}, setTurn() {},
+    isOpen() {return this.opened;}, close() {this.opened = false; this.handlers?.onClose();},
+    open() {this.opened = true; this.handlers.onOpen();}};
+  if (graph) context.window.JarvisActivitySpace = {create: handlers => {graphView.handlers = handlers; return graphView;}};
   if (desktop) context.window.__TAURI_INTERNALS__ = desktop;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync('frontend/assistant/presence.js', 'utf8'), context);
@@ -66,7 +70,7 @@ async function harness({hash = '', stored = null, handler, mic = false, audioFai
   vm.runInContext(fs.readFileSync('frontend/assistant/assistant.js', 'utf8'), context);
   await flush();
   const run = async () => { const due = timers.filter(timer => !timer.cancelled && !timer.done); due.forEach(timer => {timer.done = true; timer.fn();}); await flush(); };
-  return {elements, storage, requests, timers, docEvents, winEvents, document, location, run, orbCalls, track, sockets};
+  return {elements, storage, requests, timers, docEvents, winEvents, document, location, run, orbCalls, track, sockets, graphView};
 }
 const listing = [200, {model: 'qwen2.5-coder:7b', conversations: [{id: 'c'.repeat(32), title: 't'}]}];
 const REQUEST = 'aaaaaaaabbbbccccddddeeeeeeeeeeee';
@@ -89,6 +93,19 @@ test('connection key and #connect protocol match the HUD', () => {
   assert.match(own, new RegExp(`const KEY = '${key}';`));
   for (const pattern of ['#connect=([A-Za-z0-9_-]{43})', "'/api/connect'", '[A-Za-z0-9_-]{43}'])
     assert.ok(hud.includes(pattern) && own.includes(pattern), pattern);
+});
+
+test('opening the graph refreshes real capabilities and closing stops its refresh timer', async () => {
+  let revision = 0;
+  const h = await harness({stored: 's'.repeat(43), graph: true, handler: async () =>
+    [200, {...listing[1], capabilities: [{id: 'server-' + revision++, kind: 'mcp', label: 'MCP', tools: []}]}]});
+  h.graphView.open(); await flush();
+  assert.equal(h.graphView.metadata.at(-1).capabilities[0].id, 'server-1');
+  await h.run();
+  assert.equal(h.graphView.metadata.at(-1).capabilities[0].id, 'server-2');
+  const count = h.requests.length;
+  h.graphView.close(); await h.run();
+  assert.equal(h.requests.length, count);
 });
 
 test('one-time code is removed from the address bar, exchanged and kept for this tab', async () => {

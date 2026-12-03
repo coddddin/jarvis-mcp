@@ -1,9 +1,9 @@
 'use strict';
 // The assistant's orbit view. Every labelled node comes from capability metadata or a recorded turn.
 (() => {
-  function create({space, canvas, labels, detail, toggle, close, orb}) {
+  function create({space, canvas, labels, detail, toggle, close, orb, onOpen, onClose}) {
     const ctx = canvas.getContext('2d');
-    if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}};
+    if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}, isOpen: () => false};
     let metadata = null, turn = null, graph = {nodes: [], edges: []};
     let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0;
     const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중'};
@@ -85,6 +85,7 @@
       if (open) return;
       open = true; space.hidden = false; toggle.setAttribute('aria-expanded', 'true');
       rebuild(); close.focus();
+      onOpen?.();
       const tick = time => {
         if (!open) return;
         if (!document.hidden && time - lastFrame >= 40) {
@@ -102,6 +103,7 @@
       open = false; cancelAnimationFrame(frame); space.hidden = true;
       selected = null; detail.hidden = true;
       toggle.setAttribute('aria-expanded', 'false'); toggle.focus();
+      onClose?.();
     }
     toggle.addEventListener('click', () => open ? closeSpace() : openSpace());
     close.addEventListener('click', closeSpace);
@@ -119,7 +121,8 @@
     canvas.addEventListener('pointerup', () => {drag = null;});
     window.addEventListener('resize', draw);
     document.addEventListener('keydown', event => {if (open && event.key === 'Escape') closeSpace();});
-    return {setMetadata(value) {metadata = value; rebuild();}, setTurn(value) {turn = value; rebuild();}, close: closeSpace};
+    return {setMetadata(value) {metadata = value; rebuild();}, setTurn(value) {turn = value; rebuild();},
+      close: closeSpace, isOpen: () => open};
   }
   window.JarvisActivitySpace = {create};
 })();
