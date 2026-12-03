@@ -94,7 +94,8 @@ def create_event_app(tasks, *, token, task_ids, origins, chat=None, processes=No
                     '/assets/assistant/connection.js': 'assistant/connection.js',
                     '/assets/assistant/knowledge.js': 'assistant/knowledge.js',
                     '/assets/assistant/presence.js': 'assistant/presence.js',
-                    '/assets/assistant/voice.js': 'assistant/voice.js'}[request.url.path]
+                    '/assets/assistant/voice.js': 'assistant/voice.js',
+                    '/assets/assistant/activity-graph.js': 'assistant/activity-graph.js'}[request.url.path]
         return FileResponse(PROJECT_ROOT / 'frontend' / filename, headers=response_headers)
 
     def summaries():
@@ -379,6 +380,7 @@ def create_event_app(tasks, *, token, task_ids, origins, chat=None, processes=No
         Route('/assets/assistant/orb.js', asset), Route('/assets/assistant/connection.js', asset),
         Route('/assets/assistant/knowledge.js', asset),
         Route('/assets/assistant/presence.js', asset), Route('/assets/assistant/voice.js', asset),
+        Route('/assets/assistant/activity-graph.js', asset),
         Route('/api/chat/conversations', chat_api, methods=['GET', 'POST']),
         Route('/api/chat/warm', chat_api, methods=['POST']),
         Route('/api/chat/stop', chat_api, methods=['POST']),

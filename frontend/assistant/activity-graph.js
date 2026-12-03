@@ -1,0 +1,43 @@
+'use strict';
+// A graph of capabilities the running server advertises and actions this conversation actually recorded.
+// Names and source paths are structured fields; tool trace detail and model output never become graph nodes.
+(() => {
+  const safe = value => typeof value === 'string' && value.length > 0 && value.length <= 160 ? value : null;
+  function build(metadata, turn) {
+    const nodes = [{id: 'jarvis', kind: 'core', label: 'JARVIS', state: 'available'}], edges = [];
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const add = node => {if (!byId.has(node.id)) {nodes.push(node); byId.set(node.id, node);}};
+    const link = (from, to, kind) => {if (!edges.some(edge => edge.from === from && edge.to === to && edge.kind === kind)) edges.push({from, to, kind});};
+    const capabilities = Array.isArray(metadata?.capabilities) ? metadata.capabilities : [];
+    for (const item of capabilities) {
+      const id = safe(item?.id), label = safe(item?.label);
+      if (!id || !label || !['service', 'mcp'].includes(item.kind)) continue;
+      const serviceId = 'service:' + id;
+      add({id: serviceId, kind: item.kind, label, state: 'available'});
+      link('jarvis', serviceId, 'available');
+      for (const name of Array.isArray(item.tools) ? item.tools : []) {
+        if (!safe(name)) continue;
+        const toolId = 'tool:' + (item.kind === 'mcp' ? 'mcp:' + id + '/' : '') + name;
+        add({id: toolId, kind: 'tool', label: name, state: 'available'});
+        link(serviceId, toolId, 'provides');
+      }
+    }
+    const active = turn?.status === 'pending' && turn.progress?.kind === 'tool' ? safe(turn.progress.tool) : null;
+    const called = Array.isArray(turn?.tools) ? turn.tools : [];
+    for (const name of [...called.map(tool => tool?.name), active].filter(safe)) {
+      const id = 'tool:' + name;
+      add({id, kind: 'tool', label: name, state: 'available'});
+      byId.get(id).state = name === active ? 'active' : 'used';
+      link('jarvis', id, 'called');
+    }
+    for (const source of Array.isArray(turn?.sources) ? turn.sources : []) {
+      const path = safe(source?.path);
+      if (!path) continue;
+      const id = 'file:' + path;
+      add({id, kind: 'file', label: path, state: 'used'});
+      link('jarvis', id, 'source');
+    }
+    return {nodes, edges};
+  }
+  window.JarvisActivityGraph = {build};
+})();
