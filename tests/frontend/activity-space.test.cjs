@@ -49,7 +49,7 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
     {id: 'vault', label: 'Vault', kind: 'plugin', tools: ['read_note']}]});
   assert.deepEqual([labels.children[1].style.left, labels.children[1].style.top], priorPosition);
   canvas.handlers.pointerdown({clientX: 10, clientY: 10, pointerId: 1});
-  canvas.handlers.pointermove({clientX: 40, clientY: 25});
+  canvas.handlers.pointermove({clientX: 40, clientY: 25, pointerId: 1});
   for (let i = 0; i < 4; i++) space.handlers.wheel({deltaY: 1, preventDefault() {}});
   assert.equal(space.hidden, true);
   assert.equal(detail.hidden, true);
@@ -61,5 +61,10 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   documentHandlers.keydown({key: 'ArrowRight', preventDefault() {}});
   assert.notEqual(labels.children[1].style.left, beforeKeyTurn);
   for (let i = 0; i < 4; i++) documentHandlers.keydown({key: '-', preventDefault() {}});
+  assert.equal(space.hidden, true);
+  orb.handlers.wheel({deltaY: -1, preventDefault() {}});
+  canvas.handlers.pointerdown({clientX: 0, clientY: 0, pointerId: 1});
+  canvas.handlers.pointerdown({clientX: 300, clientY: 0, pointerId: 2});
+  canvas.handlers.pointermove({clientX: 70, clientY: 0, pointerId: 2});
   assert.equal(space.hidden, true);
 });

@@ -5,7 +5,9 @@
     const ctx = canvas.getContext('2d');
     if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}, isOpen: () => false};
     let metadata = null, turn = null, graph = {nodes: [], edges: []};
-    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0, pulse = 0;
+    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, pinch = 0;
+    let selected = null, lastFrame = 0, pulse = 0;
+    const pointers = new Map();
     const buttons = new Map();
     let renderedIds = '';
     const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중', failed: '호출 실패'};
@@ -152,7 +154,7 @@
     function closeSpace() {
       if (!open) return;
       open = false; cancelAnimationFrame(frame); space.hidden = true;
-      selected = null; detail.hidden = true;
+      selected = null; detail.hidden = true; drag = null; pinch = 0; pointers.clear();
       toggle.setAttribute('aria-expanded', 'false'); toggle.focus();
       onClose?.();
     }
@@ -166,13 +168,37 @@
     space.addEventListener('wheel', event => {
       event.preventDefault(); adjustZoom(-Math.sign(event.deltaY) * .18);
     }, {passive: false});
-    canvas.addEventListener('pointerdown', event => {drag = [event.clientX, event.clientY]; canvas.setPointerCapture?.(event.pointerId);});
+    const distance = () => {
+      const [a, b] = [...pointers.values()];
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    };
+    canvas.addEventListener('pointerdown', event => {
+      pointers.set(event.pointerId, [event.clientX, event.clientY]);
+      if (pointers.size === 1) drag = [event.clientX, event.clientY];
+      else {drag = null; pinch = distance();}
+      canvas.setPointerCapture?.(event.pointerId);
+    });
     canvas.addEventListener('pointermove', event => {
-      if (!drag) return;
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, [event.clientX, event.clientY]);
+      if (pointers.size >= 2) {
+        const next = distance();
+        if (pinch) adjustZoom((next - pinch) * .003);
+        if (!open) return;
+        pinch = next;
+        return;
+      }
+      if (!drag) drag = [event.clientX, event.clientY];
       yaw += (event.clientX - drag[0]) * .006; pitch = Math.max(-1.1, Math.min(1.1, pitch + (event.clientY - drag[1]) * .006));
       drag = [event.clientX, event.clientY]; draw();
     });
-    canvas.addEventListener('pointerup', () => {drag = null;});
+    const endPointer = event => {
+      pointers.delete(event.pointerId);
+      drag = pointers.size === 1 ? [...pointers.values()][0] : null;
+      if (pointers.size < 2) pinch = 0;
+    };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
     window.addEventListener('resize', draw);
     document.addEventListener('keydown', event => {
       if (!open) return;
