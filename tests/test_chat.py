@@ -36,9 +36,9 @@ def test_metadata_lists_only_approved_callable_capabilities(service, monkeypatch
     ])
     monkeypatch.setattr('jarvis.app.chat.McpSettings', lambda guard: SimpleNamespace(load=lambda: config))
     result = service.metadata()
-    assert result['capabilities'][0]['id'] == 'local'
-    assert result['capabilities'][0]['tools'] == sorted(service.tools)
-    assert result['capabilities'][1:] == [{'id': 'drive', 'label': 'Drive', 'kind': 'mcp', 'tools': ['search']}]
+    plugins = [item for item in result['capabilities'] if item['kind'] == 'plugin']
+    assert sorted(name for item in plugins for name in item['tools']) == sorted(service.tools)
+    assert result['capabilities'][-1] == {'id': 'drive', 'label': 'Drive', 'kind': 'mcp', 'tools': ['search']}
     assert 'secret' not in str(result['capabilities'])
 
 

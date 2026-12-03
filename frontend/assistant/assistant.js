@@ -11,7 +11,7 @@
   const send = $('send'), presence = $('presenceText'), dot = $('presenceDot'), connectLink = $('connectLink');
   const hint = $('hint'), spokenLine = $('spokenLine'), stopTask = $('stopTask');
   const activitySpace = window.JarvisActivitySpace?.create({space: $('activitySpace'), canvas: $('activityCanvas'),
-    labels: $('activityLabels'), toggle: $('graphToggle'), close: $('graphClose'), orb: $('knowledgeExpand')});
+    labels: $('activityLabels'), detail: $('graphDetail'), toggle: $('graphToggle'), close: $('graphClose'), orb: $('knowledgeExpand')});
   function showActivity(turn) {
     activitySpace?.setTurn(turn);
   }

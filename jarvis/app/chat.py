@@ -208,8 +208,13 @@ class ChatService:
         # Only advertise capabilities that this runtime can actually invoke. Never expose MCP launch commands,
         # arguments, roots, environment names or values through the assistant view.
         config = McpSettings(self.guard).load()
-        capabilities = [{'id': 'local', 'label': '로컬 도구', 'kind': 'service',
-                         'tools': sorted(self.tools)}]
+        plugin_tools = {}
+        for name, function in self.tools.items():
+            parts = function.__module__.split('.')
+            plugin = parts[2] if len(parts) >= 5 and parts[:2] == ['jarvis', 'features'] and parts[3] == 'tools' else 'local'
+            plugin_tools.setdefault(plugin, []).append(name)
+        capabilities = [{'id': plugin, 'label': plugin, 'kind': 'plugin', 'tools': sorted(names)}
+                        for plugin, names in sorted(plugin_tools.items())]
         capabilities.extend({'id': server.id, 'label': server.label, 'kind': 'mcp',
                              'tools': sorted(tool.name for tool in server.tools if tool.effect != 'deny')}
                             for server in config.servers if server.state == 'approved')

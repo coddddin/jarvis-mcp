@@ -1,11 +1,13 @@
 'use strict';
 // The assistant's orbit view. Every labelled node comes from capability metadata or a recorded turn.
 (() => {
-  function create({space, canvas, labels, toggle, close, orb}) {
+  function create({space, canvas, labels, detail, toggle, close, orb}) {
     const ctx = canvas.getContext('2d');
     if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}};
     let metadata = null, turn = null, graph = {nodes: [], edges: []};
-    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null;
+    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null;
+    const stateLabel = {available: '접근 가능', used: '사용 기록', active: '지금 사용 중'};
+    const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '파일'};
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const hash = id => [...id].reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) | 0, 7) >>> 0;
     const position = (node, index, count) => {
@@ -24,11 +26,17 @@
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'activity-label';
         button.dataset.kind = node.kind; button.dataset.state = node.state;
-        button.textContent = node.label; button.title = node.label + ' · ' + node.state;
-        button.addEventListener('click', () => {button.title = node.label + ' · ' + node.state;});
+        button.textContent = node.label;
+        button.setAttribute('aria-label', kindLabel[node.kind] + ' ' + node.label + ', ' + stateLabel[node.state]);
+        button.addEventListener('click', () => {
+          selected = node.id;
+          detail.textContent = kindLabel[node.kind] + ' · ' + node.label + ' · ' + stateLabel[node.state];
+          detail.hidden = false;
+        });
         node.element = button;
         return button;
       }));
+      if (selected && !graph.nodes.some(node => node.id === selected)) {selected = null; detail.hidden = true;}
       if (open) draw();
     }
     function project(node, width, height) {
@@ -66,7 +74,9 @@
       for (const node of graph.nodes) {
         const p = points.get(node.id), radius = (node.kind === 'core' ? 12 : node.state === 'active' ? 8 : 5) * p[2];
         ctx.beginPath(); ctx.arc(p[0], p[1], radius, 0, Math.PI * 2);
-        ctx.fillStyle = node.state === 'active' ? '#ffe28a' : node.kind === 'file' ? '#ffb56b' : node.kind === 'mcp' ? '#6ce8bf' : '#79bfff';
+        ctx.fillStyle = node.state === 'active' ? '#ffe28a' : node.kind === 'file' ? '#ffb56b'
+          : node.kind === 'mcp' ? '#6ce8bf' : node.kind === 'plugin' ? '#d393ff'
+          : node.kind === 'skill' ? '#ff799a' : '#79bfff';
         ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 22; ctx.fill(); ctx.shadowBlur = 0;
         node.element.style.left = p[0] + 'px'; node.element.style.top = p[1] + 18 + 'px';
       }
@@ -81,6 +91,7 @@
     function closeSpace() {
       if (!open) return;
       open = false; cancelAnimationFrame(frame); space.hidden = true;
+      selected = null; detail.hidden = true;
       toggle.setAttribute('aria-expanded', 'false'); toggle.focus();
     }
     toggle.addEventListener('click', () => open ? closeSpace() : openSpace());

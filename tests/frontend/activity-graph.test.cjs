@@ -10,9 +10,9 @@ const build = (metadata, turn) => JSON.parse(JSON.stringify(context.window.Jarvi
 test('approved inventory becomes available nodes; actual calls and files are distinct', () => {
   const graph = build({capabilities: [{id: 'drive', label: 'Drive', kind: 'mcp', tools: ['search']}]},
     {status: 'pending', progress: {kind: 'tool', tool: 'mcp:drive/search'}, tools: [], sources: []});
-  assert.equal(graph.nodes.find(node => node.id === 'service:drive').state, 'available');
+  assert.equal(graph.nodes.find(node => node.id === 'mcp:drive').state, 'available');
   assert.equal(graph.nodes.find(node => node.id === 'tool:mcp:drive/search').state, 'active');
-  assert.ok(graph.edges.some(edge => edge.from === 'service:drive' && edge.to === 'tool:mcp:drive/search'));
+  assert.ok(graph.edges.some(edge => edge.from === 'mcp:drive' && edge.to === 'tool:mcp:drive/search'));
   assert.equal(graph.nodes.some(node => node.kind === 'file'), false);
 });
 
@@ -23,4 +23,11 @@ test('only recorded source paths become file nodes; trace detail never enters th
   assert.equal(graph.nodes.find(node => node.id === 'file:JARVIS-Vault/meeting.md').state, 'used');
   assert.equal(JSON.stringify(graph).includes('private excerpt'), false);
   assert.equal(graph.nodes.some(node => node.kind === 'plugin' || node.kind === 'skill'), false);
+});
+
+test('runtime plugin categories become nodes, while absent skills remain absent', () => {
+  const graph = build({capabilities: [{id: 'development', label: 'development', kind: 'plugin', tools: ['diagnose']}]}, null);
+  assert.ok(graph.nodes.some(node => node.id === 'plugin:development'));
+  assert.ok(graph.edges.some(edge => edge.from === 'plugin:development' && edge.to === 'tool:diagnose'));
+  assert.equal(graph.nodes.some(node => node.kind === 'skill'), false);
 });

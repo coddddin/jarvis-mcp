@@ -199,10 +199,16 @@ button:disabled, input:disabled { opacity: .45; cursor: not-allowed; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e9f4ff;
   background: #07152bdc; box-shadow: 0 0 20px #396dd855; font: inherit; font-size: 11px; cursor: pointer; }
 .activity-label[data-kind="mcp"] { border-color: #70eac2aa; box-shadow: 0 0 20px #18bda055; }
+.activity-label[data-kind="plugin"] { border-color: #d393ffaa; box-shadow: 0 0 20px #9244d855; }
+.activity-label[data-kind="skill"] { border-color: #ff799baa; box-shadow: 0 0 20px #dd426855; }
 .activity-label[data-kind="file"] { border-color: #ffba71aa; box-shadow: 0 0 20px #e4783355; }
 .activity-label[data-state="active"] { border-color: #fff1ad; box-shadow: 0 0 28px #ffe274aa; }
 .graph-close { position: absolute; top: 18px; left: 18px; border: 1px solid #93d8ff88;
   border-radius: 999px; padding: 9px 16px; color: #e9f4ff; background: #07152bdc; cursor: pointer; }
+.graph-detail { position: absolute; right: 20px; bottom: 20px; width: min(320px, calc(100vw - 40px));
+  padding: 14px 18px; border: 1px solid #93d8ff88; border-radius: 12px; color: #e9f4ff;
+  background: #07152bec; box-shadow: 0 12px 36px #0008; font-size: 13px; overflow-wrap: anywhere; }
+.graph-detail[hidden] { display: none; }
 .spoken-line { color: #e6f6ff; font-size: 1rem; text-align: center; max-width: 52rem; margin: .5rem auto; }
 .stop-task { align-self: center; margin: .5rem auto 0; padding: .45rem .9rem; border: 1px solid #8adef6;
   border-radius: 8px; background: #102c3c; color: #e8f1f8; font: inherit; cursor: pointer; }

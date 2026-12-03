@@ -11,8 +11,8 @@
     const capabilities = Array.isArray(metadata?.capabilities) ? metadata.capabilities : [];
     for (const item of capabilities) {
       const id = safe(item?.id), label = safe(item?.label);
-      if (!id || !label || !['service', 'mcp'].includes(item.kind)) continue;
-      const serviceId = 'service:' + id;
+      if (!id || !label || !['service', 'mcp', 'plugin', 'skill'].includes(item.kind)) continue;
+      const serviceId = item.kind + ':' + id;
       add({id: serviceId, kind: item.kind, label, state: 'available'});
       link('jarvis', serviceId, 'available');
       for (const name of Array.isArray(item.tools) ? item.tools : []) {

@@ -15,23 +15,28 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
     stroke() {}, arc() {}, fill() {}, createRadialGradient() {return {addColorStop() {}};}};
   const space = Object.assign(element(), {hidden: true, clientWidth: 800, clientHeight: 600});
   const canvas = Object.assign(element(), {getContext: () => ctx});
-  const labels = element(), toggle = element(), close = element(), orb = element();
+  const labels = element(), detail = element(), toggle = element(), close = element(), orb = element();
+  detail.hidden = true;
   const context = {window: {devicePixelRatio: 1, matchMedia: () => ({matches: true}), addEventListener() {}},
     document: {createElement: element, addEventListener() {}}, requestAnimationFrame: () => 1,
     cancelAnimationFrame() {}};
   vm.createContext(context);
   vm.runInContext(fs.readFileSync('frontend/assistant/activity-graph.js', 'utf8'), context);
   vm.runInContext(fs.readFileSync('frontend/assistant/activity-space.js', 'utf8'), context);
-  const view = context.window.JarvisActivitySpace.create({space, canvas, labels, toggle, close, orb});
+  const view = context.window.JarvisActivitySpace.create({space, canvas, labels, detail, toggle, close, orb});
   view.setMetadata({capabilities: [{id: 'drive', label: 'Drive', kind: 'mcp', tools: ['search']}]});
   view.setTurn({status: 'pending', progress: {kind: 'tool', tool: 'mcp:drive/search'}});
   orb.handlers.wheel({deltaY: -1, preventDefault() {}});
   assert.equal(space.hidden, false);
   assert.deepEqual(labels.children.map(node => node.textContent), ['JARVIS', 'Drive', 'search']);
   assert.equal(labels.children[2].dataset.state, 'active');
+  labels.children[2].handlers.click();
+  assert.equal(detail.hidden, false);
+  assert.match(detail.textContent, /지금 사용 중/);
   canvas.handlers.pointerdown({clientX: 10, clientY: 10, pointerId: 1});
   canvas.handlers.pointermove({clientX: 40, clientY: 25});
   for (let i = 0; i < 4; i++) canvas.handlers.wheel({deltaY: 1, preventDefault() {}});
   assert.equal(space.hidden, true);
+  assert.equal(detail.hidden, true);
   assert.equal(toggle['aria-expanded'], 'false');
 });
