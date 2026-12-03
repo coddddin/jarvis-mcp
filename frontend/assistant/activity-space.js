@@ -5,7 +5,7 @@
     const ctx = canvas.getContext('2d');
     if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}, isOpen: () => false};
     let metadata = null, turn = null, graph = {nodes: [], edges: []};
-    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0;
+    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0, pulse = 0;
     const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중'};
     const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '파일'};
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -59,17 +59,40 @@
       const gas = ctx.createRadialGradient(width * .47, height * .45, 8, width * .5, height * .5, Math.max(width, height) * .6);
       gas.addColorStop(0, '#76348d88'); gas.addColorStop(.3, '#2756a144'); gas.addColorStop(.65, '#0f716644'); gas.addColorStop(1, '#03061100');
       ctx.fillStyle = gas; ctx.fillRect(0, 0, width, height);
+      // Layered, depth-projected gas is decorative. It never stands in for a service or an observed action.
+      const lobes = [[-1.2, .45, -.3], [1.25, .15, .35], [.1, -.75, -.5]];
+      const colors = ['#e84b91', '#45cfe2', '#ad72ff'];
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 360; i++) {
+        const seed = hash('cloud:' + i), lobe = i % lobes.length;
+        const angle = i * 2.399963, radius = Math.sqrt((seed % 1000) / 1000);
+        const center = lobes[lobe];
+        const p = project({p: [center[0] + Math.cos(angle) * radius * 1.8,
+          center[1] + Math.sin(angle) * radius * 1.1,
+          center[2] + Math.sin(angle * 2.3) * radius * .8]}, width, height);
+        ctx.beginPath(); ctx.arc(p[0], p[1], (5 + seed % 14) * p[2] * zoom, 0, Math.PI * 2);
+        ctx.fillStyle = colors[lobe]; ctx.globalAlpha = .08 + (seed % 5) * .015; ctx.fill();
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       for (let i = 0; i < 170; i++) {
         const seed = hash('star:' + i), x = seed % width, y = Math.floor(seed / 997) % height;
         ctx.fillStyle = i % 6 ? '#92b3eb55' : '#e0cbff99'; ctx.fillRect(x, y, i % 8 ? 1 : 2, i % 8 ? 1 : 2);
       }
       const points = new Map(graph.nodes.map(node => [node.id, project(node, width, height)]));
+      const nodeById = new Map(graph.nodes.map(node => [node.id, node]));
+      pulse = (pulse + (reduced ? 0 : .025)) % 1;
       for (const edge of graph.edges) {
         const a = points.get(edge.from), b = points.get(edge.to);
         if (!a || !b) continue;
         ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
         ctx.strokeStyle = edge.kind === 'called' ? '#ffe28aaa' : edge.kind === 'source' ? '#ffb56b99' : '#80d8ff55';
         ctx.lineWidth = edge.kind === 'called' ? 2 : 1; ctx.stroke();
+        if (edge.kind === 'called' && nodeById.get(edge.to)?.state === 'active') {
+          ctx.beginPath(); ctx.arc(a[0] + (b[0] - a[0]) * (reduced ? .5 : pulse),
+            a[1] + (b[1] - a[1]) * (reduced ? .5 : pulse), 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffe28a'; ctx.shadowColor = '#ffe28a'; ctx.shadowBlur = 22;
+          ctx.fill(); ctx.shadowBlur = 0;
+        }
       }
       for (const node of graph.nodes) {
         const p = points.get(node.id), radius = (node.kind === 'core' ? 12 : node.state === 'active' ? 8 : 5) * p[2];
