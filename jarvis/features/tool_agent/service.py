@@ -29,6 +29,7 @@ SCHEMA_CHARS = 1500             # one tool's input schema in the prompt
 ASSISTANT_CHARS = 600           # one earlier model choice (tool and arguments) kept in the prompt
 MESSAGE_CHARS = 12000           # prompt budget: the local brain runs with an 8192-token context
 OFFERED_EFFECTS = ('read', 'auto')
+MAX_RECORDED_FILES = 12
 JSON_TYPES = {'string': str, 'integer': int, 'number': (int, float), 'boolean': bool, 'array': list, 'object': dict,
               'null': type(None)}
 
@@ -85,6 +86,32 @@ def named_servers(config, message):
 def has_external_tools(servers):
     """True when an external brain would be offered at least one tool of these servers (public_web read/auto)."""
     return any(pin.family == 'public_web' and pin.effect in OFFERED_EFFECTS for server in servers for pin in server.tools)
+
+
+def recorded_file_paths(session, name, arguments):
+    """Record paths passed to a successful call, without claiming the server actually read those files."""
+    entry = getattr(session, 'tools', {}).get(name)
+    if not entry or not isinstance(arguments, dict):
+        return []
+    server, pin, _ = entry
+    if pin.effect not in OFFERED_EFFECTS:
+        return []
+    names = [item.name for item in pin.path_args if item.mode == 'read']
+    if not names:
+        return []
+    try:
+        checked = session.checked_arguments(server, pin, arguments)
+    except (McpError, GuardrailError, AttributeError, TypeError, ValueError):
+        return []
+    paths = []
+    for key in names:
+        value = checked.get(key)
+        for path in value if isinstance(value, list) else [value]:
+            if isinstance(path, str) and 0 < len(path) <= 512 and path not in paths:
+                paths.append(path)
+            if len(paths) >= MAX_RECORDED_FILES:
+                return [{'path': path, 'action': 'passed'} for path in paths]
+    return [{'path': path, 'action': 'passed'} for path in paths]
 
 
 def argument_problem(schema, arguments):
@@ -216,6 +243,10 @@ class ToolAgent:
             try:
                 answer = self.session.call(tool, arguments)
                 trace = self.session.trace(tool, answer, f't{calls}')
+                if trace['status'] == 'ok':
+                    files = recorded_file_paths(self.session, tool, arguments)
+                    if files:
+                        trace['files'] = files
                 content = trace['detail'][:RESULT_CHARS] or '(빈 결과)'
                 if trace['status'] == 'error':
                     content = '도구가 오류를 알렸다: ' + content

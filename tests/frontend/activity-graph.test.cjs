@@ -51,6 +51,14 @@ test('only a confirmed saved download links its tool to its file', () => {
   assert.equal(graph.nodes.some(node => node.id === 'file:C:/w/quarantine/unsafe.csv'), false);
 });
 
+test('a guarded MCP path is linked as passed, without claiming a file read', () => {
+  const graph = build(null, {tools: [{name: 'mcp:paths/open_binary', status: 'ok',
+    files: [{path: 'C:/workspace/app.exe', action: 'passed'}]}]});
+  assert.equal(graph.nodes.find(node => node.id === 'file:C:/workspace/app.exe').action, 'passed');
+  assert.ok(graph.edges.some(edge => edge.from === 'tool:mcp:paths/open_binary' &&
+    edge.to === 'file:C:/workspace/app.exe' && edge.kind === 'passed'));
+});
+
 test('completed calls stay visible while a multi-step task continues', () => {
   const graph = build({capabilities: []}, {status: 'pending', tools: [], progress: {
     kind: 'web', tool: 'read_public_web_page', calls: ['search_public_web']}});

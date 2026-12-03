@@ -47,10 +47,10 @@
       if (!name) continue;
       for (const file of Array.isArray(tool.files) ? tool.files : []) {
         const path = safePath(file?.path);
-        if (!path || file?.action !== 'saved') continue;
+        if (!path || !['saved', 'passed'].includes(file?.action)) continue;
         const id = 'file:' + path;
-        add({id, kind: 'file', label: path, state: 'used', action: 'saved'});
-        link('tool:' + name, id, 'saved');
+        add({id, kind: 'file', label: path, state: 'used', action: file.action});
+        link('tool:' + name, id, file.action);
       }
     }
     return {nodes, edges};

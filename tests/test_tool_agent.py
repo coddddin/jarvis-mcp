@@ -231,6 +231,8 @@ def test_a_real_server_task_checks_paths_and_offers_only_read_pins(guard):
     first, second = result['traces']
     assert first['status'] == 'error' and '승인된 폴더 밖' in first['detail']
     assert second['status'] == 'ok' and second['detail'] == 'open:' + str(guard.workspace / 'projects/demo/app.exe')
+    assert 'files' not in first
+    assert second['files'] == [{'path': str(guard.workspace / 'projects/demo/app.exe'), 'action': 'passed'}]
     assert result['status'] == 'completed'
 
 
