@@ -28,6 +28,7 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   const view = context.window.JarvisActivitySpace.create({space, canvas, labels, detail, toggle, close, orb});
   view.setMetadata({capabilities: [{id: 'drive', label: 'Drive', kind: 'mcp', tools: ['search']}]});
   view.setTurn({status: 'pending', progress: {kind: 'tool', tool: 'mcp:drive/search'}});
+  assert.equal(labels.children.length, 0);
   orb.handlers.wheel({deltaY: -1, preventDefault() {}});
   assert.equal(space.hidden, false);
   assert.deepEqual(labels.children.map(node => node.textContent), ['JARVIS', 'Drive', 'search']);

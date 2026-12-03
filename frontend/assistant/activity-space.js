@@ -188,7 +188,8 @@
         draw();
       }
     });
-    return {setMetadata(value) {metadata = value; rebuild();}, setTurn(value) {turn = value; rebuild();},
+    return {setMetadata(value) {metadata = value; if (open) rebuild();},
+      setTurn(value) {turn = value; if (open) rebuild();},
       close: closeSpace, isOpen: () => open};
   }
   window.JarvisActivitySpace = {create};
