@@ -31,3 +31,10 @@ test('runtime plugin categories become nodes, while absent skills remain absent'
   assert.ok(graph.edges.some(edge => edge.from === 'plugin:development' && edge.to === 'tool:diagnose'));
   assert.equal(graph.nodes.some(node => node.kind === 'skill'), false);
 });
+
+test('a running web task shows its actual web tool', () => {
+  const graph = build({capabilities: []}, {status: 'pending',
+    progress: {kind: 'web', tool: 'read_public_web_page'}, tools: []});
+  assert.equal(graph.nodes.find(node => node.id === 'tool:read_public_web_page').state, 'active');
+  assert.ok(graph.edges.some(edge => edge.to === 'tool:read_public_web_page' && edge.kind === 'called'));
+});

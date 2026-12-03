@@ -6,8 +6,10 @@
     if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}, isOpen: () => false};
     let metadata = null, turn = null, graph = {nodes: [], edges: []};
     let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null, selected = null, lastFrame = 0, pulse = 0;
+    const buttons = new Map();
+    let renderedIds = '';
     const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중'};
-    const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '파일'};
+    const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '참고한 파일'};
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const hash = id => [...id].reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) | 0, 7) >>> 0;
     const position = (node, index, count) => {
@@ -18,25 +20,41 @@
       const ring = Math.sqrt(1 - elevation * elevation);
       return [Math.cos(angle) * ring * radius, elevation * radius, Math.sin(angle) * ring * radius];
     };
+    function showDetail() {
+      const node = graph.nodes.find(item => item.id === selected);
+      if (!node) {detail.hidden = true; return;}
+      const provider = graph.edges.find(edge => edge.to === node.id && edge.kind === 'provides');
+      const parent = provider && graph.nodes.find(item => item.id === provider.from);
+      const called = graph.edges.some(edge => edge.to === node.id && edge.kind === 'called');
+      detail.textContent = [kindLabel[node.kind] + ' · ' + node.label, stateLabel[node.state],
+        parent && parent.label + '에서 제공', called && (node.state === 'active' ? '자비스가 지금 호출 중' : '이 대화에서 호출함'),
+        node.kind === 'file' && '대화의 참고 출처에 기록됨'].filter(Boolean).join(' · ');
+      detail.hidden = false;
+    }
     function rebuild() {
       graph = window.JarvisActivityGraph.build(metadata, turn);
       const count = graph.nodes.length - 1;
       graph.nodes.forEach((node, index) => {node.p = position(node, index - 1, count);});
-      labels.replaceChildren(...graph.nodes.map(node => {
-        const button = document.createElement('button');
-        button.type = 'button'; button.className = 'activity-label';
+      const next = new Set(graph.nodes.map(node => node.id));
+      for (const id of buttons.keys()) if (!next.has(id)) buttons.delete(id);
+      const elements = graph.nodes.map(node => {
+        let button = buttons.get(node.id);
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button'; button.className = 'activity-label';
+          button.addEventListener('click', () => {selected = node.id; showDetail();});
+          buttons.set(node.id, button);
+        }
         button.dataset.kind = node.kind; button.dataset.state = node.state;
         button.textContent = node.label;
         button.setAttribute('aria-label', kindLabel[node.kind] + ' ' + node.label + ', ' + stateLabel[node.state]);
-        button.addEventListener('click', () => {
-          selected = node.id;
-          detail.textContent = kindLabel[node.kind] + ' · ' + node.label + ' · ' + stateLabel[node.state];
-          detail.hidden = false;
-        });
         node.element = button;
         return button;
-      }));
+      });
+      const ids = JSON.stringify(graph.nodes.map(node => node.id));
+      if (ids !== renderedIds) {labels.replaceChildren(...elements); renderedIds = ids;}
       if (selected && !graph.nodes.some(node => node.id === selected)) {selected = null; detail.hidden = true;}
+      else if (selected) showDetail();
       if (open) draw();
     }
     function project(node, width, height) {

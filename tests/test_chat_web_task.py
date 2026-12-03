@@ -56,10 +56,13 @@ def test_a_web_request_reports_structured_progress_and_never_touches_the_draft(s
     _, turn = send(service, '제주 날씨 찾아줘')
     assert turn['status'] == 'completed' and turn['assistant'].startswith('최고 21도')
     assert drafts == []                                # progress is never reply text: not shown or spoken as one
-    assert progress[0] == {'kind': 'web', 'phase': 'search', 'line': '검색 중: 제주 날씨', 'step': 1,
+    assert progress[0] == {'kind': 'web', 'phase': 'search', 'tool': 'search_public_web',
+                           'line': '검색 중: 제주 날씨', 'step': 1,
                            'step_limit': web_agent.MAX_CALLS, 'pages_read': 0, 'page_limit': web_agent.MAX_PAGES,
                            'host': '', 'hosts': [], 'recent': ['검색 중: 제주 날씨']}
     assert progress[2]['phase'] == 'page' and progress[2]['host'] == 'www.weather.go.kr'
+    assert progress[2]['tool'] == 'read_public_web_page'
+    assert progress[3]['tool'] == ''
     assert progress[2]['line'] == '페이지 여는 중: www.weather.go.kr'
     last = progress[-1]
     assert last['phase'] == 'failed' and last['line'] == '실패: The page did not open.'

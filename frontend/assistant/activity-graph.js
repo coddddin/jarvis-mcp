@@ -22,7 +22,8 @@
         link(serviceId, toolId, 'provides');
       }
     }
-    const active = turn?.status === 'pending' && turn.progress?.kind === 'tool' ? safe(turn.progress.tool) : null;
+    const active = turn?.status === 'pending' && ['tool', 'web'].includes(turn.progress?.kind)
+      ? safe(turn.progress.tool) : null;
     const called = Array.isArray(turn?.tools) ? turn.tools : [];
     for (const name of [...called.map(tool => tool?.name), active].filter(safe)) {
       const id = 'tool:' + name;

@@ -347,6 +347,7 @@ def test_chat_runs_a_tool_task_when_the_request_names_a_server(tmp_path, monkeyp
                            'step_limit': tool_agent.MAX_CALLS, 'tool': 'mcp:lookup/open_binary',
                            'recent': ['도구 실행 중: lookup open_binary']}
     assert progress[-1]['phase'] == 'failed' and progress[-1]['line'] == '실패: 승인된 폴더 밖의 경로입니다.'
+    assert progress[-1]['tool'] == ''
     assert turn['tools'][0]['family'] == 'local' and not ChatService._external_safe(turn)
 
 

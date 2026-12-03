@@ -116,7 +116,7 @@ class WebProgress:
     BYTES = 3500                     # under ChatStore.PROGRESS_BYTES even after redaction markers
 
     def __init__(self):
-        self.value = {'kind': 'web', 'phase': 'search', 'line': '', 'step': 0, 'step_limit': web_agent.MAX_CALLS,
+        self.value = {'kind': 'web', 'phase': 'search', 'tool': '', 'line': '', 'step': 0, 'step_limit': web_agent.MAX_CALLS,
                       'pages_read': 0, 'page_limit': web_agent.MAX_PAGES, 'host': '', 'hosts': [], 'recent': []}
 
     def update(self, event, line):
@@ -127,6 +127,8 @@ class WebProgress:
             value['step'] = max(0, min(event['step'], value['step_limit']))
         if event.get('phase') == 'start':
             value['phase'] = {'search': 'search', 'download': 'download'}.get(tool, 'page')
+            value['tool'] = {'search': 'search_public_web', 'open': 'read_public_web_page',
+                             'press': 'read_public_web_page', 'download': 'web_download'}.get(tool, '')
             if tool in ('open', 'press'):
                 value['host'] = (urlsplit(event.get('url') or '').hostname or '')[:100]
         elif trace.get('status') == 'failed':
@@ -136,8 +138,10 @@ class WebProgress:
             host = (urlsplit(trace['url']).hostname or '')[:100]
             if host and host not in value['hosts'] and len(value['hosts']) < self.HOSTS:
                 value['hosts'].append(host)
-        elif not line and value['step'] == before:
+        elif not line and value['step'] == before and event.get('phase') != 'done':
             return None
+        if event.get('phase') == 'done':
+            value['tool'] = ''
         if line:
             value['line'] = redact(line)[:self.LINE_CHARS]
             value['recent'] = (value['recent'] + [value['line']])[-self.RECENT:]
@@ -168,8 +172,10 @@ class ToolProgress:
             value['phase'], value['tool'] = 'call', str(event.get('tool') or '')[:120]
         elif trace.get('status') == 'failed':
             value['phase'] = 'failed'
-        elif not line and value['step'] == before:
+        elif not line and value['step'] == before and event.get('phase') != 'done':
             return None
+        if event.get('phase') == 'done':
+            value['tool'] = ''
         if line:
             value['line'] = redact(line)[:self.LINE_CHARS]
             value['recent'] = (value['recent'] + [value['line']])[-self.RECENT:]

@@ -30,9 +30,14 @@ test('zoom opens recorded nodes, turning and zooming back restores the orb', () 
   assert.equal(space.hidden, false);
   assert.deepEqual(labels.children.map(node => node.textContent), ['JARVIS', 'Drive', 'search']);
   assert.equal(labels.children[2].dataset.state, 'active');
+  const toolButton = labels.children[2];
   labels.children[2].handlers.click();
   assert.equal(detail.hidden, false);
   assert.match(detail.textContent, /지금 사용 중/);
+  assert.match(detail.textContent, /Drive에서 제공/);
+  view.setTurn({status: 'completed', tools: [{name: 'mcp:drive/search'}]});
+  assert.equal(labels.children[2], toolButton);
+  assert.match(detail.textContent, /이 대화에서 호출함/);
   canvas.handlers.pointerdown({clientX: 10, clientY: 10, pointerId: 1});
   canvas.handlers.pointermove({clientX: 40, clientY: 25});
   for (let i = 0; i < 4; i++) canvas.handlers.wheel({deltaY: 1, preventDefault() {}});
