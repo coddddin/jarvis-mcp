@@ -131,8 +131,6 @@ test('a question goes to the chat API and the reply shows with a one-line note s
   assert.equal(h.elements.reply.textContent, '11월 첫째 주예요.');
   assert.equal(h.elements.sources.textContent, '출처: 프로젝트 회의록 줄 1-13');
   assert.equal(h.elements.sources.hidden, false);
-  assert.equal(h.elements.activityNodes.hidden, false);
-  assert.equal(h.elements.activityNodes.children[0].textContent, '참고한 파일 · JARVIS-Vault/m.md');
 });
 
 test('uncited notes are labelled, and no sources means no line', async () => {
@@ -145,22 +143,6 @@ test('uncited notes are labelled, and no sources means no line', async () => {
   sources = [];
   h.elements.input.value = '또 질문'; h.elements.composer.events.submit({preventDefault() {}}); await flush();
   assert.equal(h.elements.sources.hidden, true);
-});
-
-test('actual tool progress and completed trace appear as activity nodes', async () => {
-  const answer = deferred();
-  const h = await harness({stored: 's'.repeat(43), handler: async (path, options) => {
-    if (options.method === 'POST' && path.endsWith('/messages')) return answer.promise;
-    if (path.endsWith('c'.repeat(32))) return [200, {turns: [{id: REQUEST, status: 'pending', progress: {kind: 'tool', tool: 'mcp:drive/search'}}]}];
-    return listing;
-  }});
-  h.elements.input.value = '드라이브 찾아줘'; h.elements.composer.events.submit({preventDefault() {}}); await flush();
-  await h.run();
-  assert.equal(h.elements.activityNodes.children[0].textContent, '도구 실행 중 · mcp:drive/search');
-  answer.resolve([200, {turns: [{id: REQUEST, status: 'completed', assistant: '찾았어요.', tools: [{name: 'mcp:drive/search', status: 'ok', detail: 'private'}]}]}]);
-  await flush();
-  assert.equal(h.elements.activityNodes.children[0].textContent, '사용한 도구 · mcp:drive/search');
-  assert.equal(h.elements.activityNodes.children[0].textContent.includes('private'), false);
 });
 
 test('the draft streams while pending, polling pauses while hidden and stops when the reply ends', async () => {

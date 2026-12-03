@@ -1,0 +1,105 @@
+'use strict';
+// The assistant's orbit view. Every labelled node comes from capability metadata or a recorded turn.
+(() => {
+  function create({space, canvas, labels, toggle, close, orb}) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !window.JarvisActivityGraph) return {setMetadata() {}, setTurn() {}, close() {}};
+    let metadata = null, turn = null, graph = {nodes: [], edges: []};
+    let open = false, yaw = 0, pitch = -.12, zoom = 1, frame = 0, drag = null;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const hash = id => [...id].reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) | 0, 7) >>> 0;
+    const position = (node, index, count) => {
+      if (node.kind === 'core') return [0, 0, 0];
+      const angle = index * 2.399963 + hash(node.id) % 100 / 100;
+      const elevation = 1 - 2 * ((index + .5) / Math.max(count, 1));
+      const radius = node.kind === 'file' ? 3.7 : node.kind === 'tool' ? 3.1 : 2.15;
+      const ring = Math.sqrt(1 - elevation * elevation);
+      return [Math.cos(angle) * ring * radius, elevation * radius, Math.sin(angle) * ring * radius];
+    };
+    function rebuild() {
+      graph = window.JarvisActivityGraph.build(metadata, turn);
+      const count = graph.nodes.length - 1;
+      graph.nodes.forEach((node, index) => {node.p = position(node, index - 1, count);});
+      labels.replaceChildren(...graph.nodes.map(node => {
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'activity-label';
+        button.dataset.kind = node.kind; button.dataset.state = node.state;
+        button.textContent = node.label; button.title = node.label + ' · ' + node.state;
+        button.addEventListener('click', () => {button.title = node.label + ' · ' + node.state;});
+        node.element = button;
+        return button;
+      }));
+      if (open) draw();
+    }
+    function project(node, width, height) {
+      const [x, y, z] = node.p;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const rx = x * cy + z * sy, rz = -x * sy + z * cy;
+      const ry = y * cp - rz * sp, depth = y * sp + rz * cp;
+      const perspective = 5 / (5 - depth * .35);
+      const unit = Math.min(width, height) * .105 * zoom * perspective;
+      return [width / 2 + rx * unit, height / 2 - ry * unit, perspective];
+    }
+    function draw() {
+      if (!open) return;
+      const width = space.clientWidth, height = space.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (!width || !height) return;
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, width, height);
+      const gas = ctx.createRadialGradient(width * .47, height * .45, 8, width * .5, height * .5, Math.max(width, height) * .6);
+      gas.addColorStop(0, '#76348d88'); gas.addColorStop(.3, '#2756a144'); gas.addColorStop(.65, '#0f716644'); gas.addColorStop(1, '#03061100');
+      ctx.fillStyle = gas; ctx.fillRect(0, 0, width, height);
+      for (let i = 0; i < 170; i++) {
+        const seed = hash('star:' + i), x = seed % width, y = Math.floor(seed / 997) % height;
+        ctx.fillStyle = i % 6 ? '#92b3eb55' : '#e0cbff99'; ctx.fillRect(x, y, i % 8 ? 1 : 2, i % 8 ? 1 : 2);
+      }
+      const points = new Map(graph.nodes.map(node => [node.id, project(node, width, height)]));
+      for (const edge of graph.edges) {
+        const a = points.get(edge.from), b = points.get(edge.to);
+        if (!a || !b) continue;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+        ctx.strokeStyle = edge.kind === 'called' ? '#ffe28aaa' : edge.kind === 'source' ? '#ffb56b99' : '#80d8ff55';
+        ctx.lineWidth = edge.kind === 'called' ? 2 : 1; ctx.stroke();
+      }
+      for (const node of graph.nodes) {
+        const p = points.get(node.id), radius = (node.kind === 'core' ? 12 : node.state === 'active' ? 8 : 5) * p[2];
+        ctx.beginPath(); ctx.arc(p[0], p[1], radius, 0, Math.PI * 2);
+        ctx.fillStyle = node.state === 'active' ? '#ffe28a' : node.kind === 'file' ? '#ffb56b' : node.kind === 'mcp' ? '#6ce8bf' : '#79bfff';
+        ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 22; ctx.fill(); ctx.shadowBlur = 0;
+        node.element.style.left = p[0] + 'px'; node.element.style.top = p[1] + 18 + 'px';
+      }
+    }
+    function openSpace() {
+      if (open) return;
+      open = true; space.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+      rebuild(); close.focus();
+      const tick = () => {if (!open) return; if (!drag) yaw += .00045; draw(); if (!reduced) frame = requestAnimationFrame(tick);};
+      tick();
+    }
+    function closeSpace() {
+      if (!open) return;
+      open = false; cancelAnimationFrame(frame); space.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false'); toggle.focus();
+    }
+    toggle.addEventListener('click', () => open ? closeSpace() : openSpace());
+    close.addEventListener('click', closeSpace);
+    orb.addEventListener('wheel', event => {if (event.deltaY < 0) {event.preventDefault(); openSpace();}}, {passive: false});
+    canvas.addEventListener('wheel', event => {
+      event.preventDefault(); zoom = Math.max(.35, Math.min(1.9, zoom - Math.sign(event.deltaY) * .18));
+      if (zoom <= .35 && event.deltaY > 0) closeSpace(); else draw();
+    }, {passive: false});
+    canvas.addEventListener('pointerdown', event => {drag = [event.clientX, event.clientY]; canvas.setPointerCapture?.(event.pointerId);});
+    canvas.addEventListener('pointermove', event => {
+      if (!drag) return;
+      yaw += (event.clientX - drag[0]) * .006; pitch = Math.max(-1.1, Math.min(1.1, pitch + (event.clientY - drag[1]) * .006));
+      drag = [event.clientX, event.clientY]; draw();
+    });
+    canvas.addEventListener('pointerup', () => {drag = null;});
+    window.addEventListener('resize', draw);
+    document.addEventListener('keydown', event => {if (open && event.key === 'Escape') closeSpace();});
+    return {setMetadata(value) {metadata = value; rebuild();}, setTurn(value) {turn = value; rebuild();}, close: closeSpace};
+  }
+  window.JarvisActivitySpace = {create};
+})();
