@@ -83,6 +83,7 @@ def test_a_web_task_turn_may_reach_an_external_model_but_a_download_turn_may_not
         traces=[{'tool': 'download', 'status': 'ok', 'from': 'https://x.go.kr/r.csv', 'files': files}], files=files))
     _, turn = send(service, 'csv 파일 다운받아줘')
     assert not external_allowed('web_download') and not ChatService._external_safe(turn)
+    assert turn['tools'][0]['files'] == [{'path': 'C:/w/downloads/r.csv', 'name': 'r.csv', 'action': 'saved'}]
 
 
 def test_without_a_browser_setup_a_download_gets_the_setup_message(service, monkeypatch):

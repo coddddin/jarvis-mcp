@@ -777,10 +777,15 @@ class ChatService:
             detail = trace.get('query') or trace.get('url') or trace.get('from') or ''
             if trace.get('status') == 'failed':
                 detail = (detail + ' - ' + trace.get('reason', '')).strip(' -')
+            saved_files = [{'path': item['path'], 'name': item['name'], 'action': 'saved'}
+                           for item in (trace.get('files') or [])
+                           if isinstance(item, dict) and item.get('status') == 'saved'
+                           and isinstance(item.get('path'), str) and isinstance(item.get('name'), str)]
             traces.append({'name': name, 'status': 'ok' if trace.get('status') == 'ok' else 'error',
                            'detail': redact(str(detail))[:300], 'evidence_id': f'w{index}',
                            'retrieved_at': datetime.now(timezone.utc).isoformat(), 'untrusted_content': True,
-                           **({'url': trace['url']} if trace.get('url') else {})})
+                           **({'url': trace['url']} if trace.get('url') else {}),
+                           **({'files': saved_files} if saved_files else {})})
         return traces
 
     @staticmethod

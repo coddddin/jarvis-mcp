@@ -38,3 +38,13 @@ test('a running web task shows its actual web tool', () => {
   assert.equal(graph.nodes.find(node => node.id === 'tool:read_public_web_page').state, 'active');
   assert.ok(graph.edges.some(edge => edge.to === 'tool:read_public_web_page' && edge.kind === 'called'));
 });
+
+test('only a confirmed saved download links its tool to its file', () => {
+  const graph = build({capabilities: []}, {status: 'completed', tools: [{name: 'web_download',
+    files: [{path: 'C:/w/downloads/r.csv', action: 'saved'},
+      {path: 'C:/w/quarantine/unsafe.csv', action: 'unscanned'}]}]});
+  assert.equal(graph.nodes.find(node => node.id === 'file:C:/w/downloads/r.csv').action, 'saved');
+  assert.ok(graph.edges.some(edge => edge.from === 'tool:web_download' &&
+    edge.to === 'file:C:/w/downloads/r.csv' && edge.kind === 'saved'));
+  assert.equal(graph.nodes.some(node => node.id === 'file:C:/w/quarantine/unsafe.csv'), false);
+});

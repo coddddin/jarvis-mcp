@@ -38,6 +38,17 @@
       add({id, kind: 'file', label: path, state: 'used'});
       link('jarvis', id, 'source');
     }
+    for (const tool of called) {
+      const name = safe(tool?.name);
+      if (!name) continue;
+      for (const file of Array.isArray(tool.files) ? tool.files : []) {
+        const path = safe(file?.path);
+        if (!path || file?.action !== 'saved') continue;
+        const id = 'file:' + path;
+        add({id, kind: 'file', label: path, state: 'used', action: 'saved'});
+        link('tool:' + name, id, 'saved');
+      }
+    }
     return {nodes, edges};
   }
   window.JarvisActivityGraph = {build};

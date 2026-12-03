@@ -9,7 +9,8 @@
     const buttons = new Map();
     let renderedIds = '';
     const stateLabel = {available: '실행 가능', registered: '사용 승인됨 · 연결 미확인', used: '사용 기록', active: '지금 사용 중'};
-    const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '참고한 파일'};
+    const kindLabel = {core: '본체', service: '서비스', mcp: 'MCP', plugin: '플러그인', skill: '스킬', tool: '도구', file: '파일'};
+    const nameOf = node => node.kind === 'file' ? (node.action === 'saved' ? '저장한 파일' : '참고한 파일') : kindLabel[node.kind];
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const hash = id => [...id].reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) | 0, 7) >>> 0;
     const position = (node, index, count) => {
@@ -26,9 +27,9 @@
       const provider = graph.edges.find(edge => edge.to === node.id && edge.kind === 'provides');
       const parent = provider && graph.nodes.find(item => item.id === provider.from);
       const called = graph.edges.some(edge => edge.to === node.id && edge.kind === 'called');
-      detail.textContent = [kindLabel[node.kind] + ' · ' + node.label, stateLabel[node.state],
+      detail.textContent = [nameOf(node) + ' · ' + node.label, stateLabel[node.state],
         parent && parent.label + '에서 제공', called && (node.state === 'active' ? '자비스가 지금 호출 중' : '이 대화에서 호출함'),
-        node.kind === 'file' && '대화의 참고 출처에 기록됨'].filter(Boolean).join(' · ');
+        node.kind === 'file' && (node.action === 'saved' ? '다운로드 도구가 저장함' : '대화의 참고 출처에 기록됨')].filter(Boolean).join(' · ');
       detail.hidden = false;
     }
     function rebuild() {
@@ -47,7 +48,7 @@
         }
         button.dataset.kind = node.kind; button.dataset.state = node.state;
         button.textContent = node.label;
-        button.setAttribute('aria-label', kindLabel[node.kind] + ' ' + node.label + ', ' + stateLabel[node.state]);
+        button.setAttribute('aria-label', nameOf(node) + ' ' + node.label + ', ' + stateLabel[node.state]);
         node.element = button;
         return button;
       });
@@ -103,7 +104,7 @@
         const a = points.get(edge.from), b = points.get(edge.to);
         if (!a || !b) continue;
         ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-        ctx.strokeStyle = edge.kind === 'called' ? '#ffe28aaa' : edge.kind === 'source' ? '#ffb56b99' : '#80d8ff55';
+        ctx.strokeStyle = edge.kind === 'called' ? '#ffe28aaa' : ['source', 'saved'].includes(edge.kind) ? '#ffb56b99' : '#80d8ff55';
         ctx.lineWidth = edge.kind === 'called' ? 2 : 1; ctx.stroke();
         if (edge.kind === 'called' && nodeById.get(edge.to)?.state === 'active') {
           ctx.beginPath(); ctx.arc(a[0] + (b[0] - a[0]) * (reduced ? .5 : pulse),
