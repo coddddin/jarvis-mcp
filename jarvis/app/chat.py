@@ -205,9 +205,18 @@ class ChatService:
 
     def metadata(self):
         choice = self.brain.current()
+        # Only advertise capabilities that this runtime can actually invoke. Never expose MCP launch commands,
+        # arguments, roots, environment names or values through the assistant view.
+        config = McpSettings(self.guard).load()
+        capabilities = [{'id': 'local', 'label': '로컬 도구', 'kind': 'service',
+                         'tools': sorted(self.tools)}]
+        capabilities.extend({'id': server.id, 'label': server.label, 'kind': 'mcp',
+                             'tools': sorted(tool.name for tool in server.tools if tool.effect != 'deny')}
+                            for server in config.servers if server.state == 'approved')
         return {'model': self.model, 'local_only': not choice.external,
                 'brain': {**choice.selection.public(), 'label': choice.label, 'external': choice.external},
                 'tools': list(self.tools),
+                'capabilities': capabilities,
                 'conversations': self.store.listing(), 'team': self.team.metadata(),
                 'dispatch': self.dispatcher.metadata()}
 
