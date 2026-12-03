@@ -25,7 +25,9 @@
     const active = turn?.status === 'pending' && ['tool', 'web'].includes(turn.progress?.kind)
       ? safe(turn.progress.tool) : null;
     const called = Array.isArray(turn?.tools) ? turn.tools : [];
-    for (const name of [...called.map(tool => tool?.name), active].filter(safe)) {
+    const recent = turn?.status === 'pending' && ['tool', 'web'].includes(turn.progress?.kind)
+      && Array.isArray(turn.progress.calls) ? turn.progress.calls : [];
+    for (const name of [...called.map(tool => tool?.name), ...recent, active].filter(safe)) {
       const id = 'tool:' + name;
       add({id, kind: 'tool', label: name, state: 'available'});
       byId.get(id).state = name === active ? 'active' : 'used';

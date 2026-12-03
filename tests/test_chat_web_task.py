@@ -59,10 +59,12 @@ def test_a_web_request_reports_structured_progress_and_never_touches_the_draft(s
     assert progress[0] == {'kind': 'web', 'phase': 'search', 'tool': 'search_public_web',
                            'line': '검색 중: 제주 날씨', 'step': 1,
                            'step_limit': web_agent.MAX_CALLS, 'pages_read': 0, 'page_limit': web_agent.MAX_PAGES,
-                           'host': '', 'hosts': [], 'recent': ['검색 중: 제주 날씨']}
+                           'host': '', 'hosts': [], 'recent': ['검색 중: 제주 날씨'], 'calls': []}
+    assert progress[1]['calls'] == ['search_public_web']
     assert progress[2]['phase'] == 'page' and progress[2]['host'] == 'www.weather.go.kr'
     assert progress[2]['tool'] == 'read_public_web_page'
     assert progress[3]['tool'] == ''
+    assert progress[3]['calls'] == ['search_public_web', 'read_public_web_page']
     assert progress[2]['line'] == '페이지 여는 중: www.weather.go.kr'
     last = progress[-1]
     assert last['phase'] == 'failed' and last['line'] == '실패: The page did not open.'

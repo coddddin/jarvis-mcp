@@ -48,3 +48,10 @@ test('only a confirmed saved download links its tool to its file', () => {
     edge.to === 'file:C:/w/downloads/r.csv' && edge.kind === 'saved'));
   assert.equal(graph.nodes.some(node => node.id === 'file:C:/w/quarantine/unsafe.csv'), false);
 });
+
+test('completed calls stay visible while a multi-step task continues', () => {
+  const graph = build({capabilities: []}, {status: 'pending', tools: [], progress: {
+    kind: 'web', tool: 'read_public_web_page', calls: ['search_public_web']}});
+  assert.equal(graph.nodes.find(node => node.id === 'tool:search_public_web').state, 'used');
+  assert.equal(graph.nodes.find(node => node.id === 'tool:read_public_web_page').state, 'active');
+});
