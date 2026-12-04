@@ -242,7 +242,8 @@ class ChatService:
         self.dispatcher = FreeDispatcher(self.store, candidates=provider_candidates, executors=provider_executors)
         self.notes = ObsidianStore(guard)
         self._web_stop = threading.Event()                   # the chat stop button for a running web task
-        self._web_running = False
+        self._web_target = None
+        self._web_target_lock = threading.Lock()
 
     def metadata(self):
         choice = self.brain.current()
@@ -723,11 +724,12 @@ class ChatService:
         temporary.replace(path)
         return True
 
-    def stop_web(self):
-        """The chat stop button: the running web task ends before its next step."""
-        running = self._web_running
-        if running:
-            self._web_stop.set()
+    def stop_web(self, identity, request_id):
+        """Stop only the identified web or tool turn, before its next step."""
+        with self._web_target_lock:
+            running = self._web_target == (identity, request_id)
+            if running:
+                self._web_stop.set()
         return {'stopping': running}
 
     @staticmethod
@@ -790,16 +792,18 @@ class ChatService:
         def decide(messages, schema, deadline):            # counted by the task's own call cap
             return self._answer(messages, schema, deadline)
 
-        self._web_stop.clear()
-        self._web_running = True
+        with self._web_target_lock:
+            self._web_stop.clear()
+            self._web_target = (identity, request_id)
         try:
             result = run(decide, progress, self._web_stop.is_set)
         except setup_error as exc:
             self.store.finish(identity, request_id, reply=str(exc), model=answered_by)
             return self.store.get(identity)
         finally:
-            self._web_running = False
-            self._web_stop.clear()
+            with self._web_target_lock:
+                self._web_target = None
+                self._web_stop.clear()
         status = 'completed' if result['status'] == 'completed' else 'failed'
         self.store.finish(identity, request_id, reply=result['answer'], status=status, tools=stored_traces(result),
                           model=answered_by)

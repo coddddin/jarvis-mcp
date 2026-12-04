@@ -38,7 +38,7 @@
   let audio = null, token = null, conversation = null, pending = false, generation = 0;
   let resumePoll = null;  // set while a reply is pending; polling pauses while the tab is hidden
   let asked = 0, spokenTimer = null;  // the speaking look ends only for the answer that started it
-  let sentenceTimer = null, sentenceIndex = -1, stopRequested = false;
+  let sentenceTimer = null, sentenceIndex = -1, stopRequested = false, activeStop = null;
   function clearSentence() {
     clearTimeout(sentenceTimer); sentenceTimer = null; sentenceIndex = -1;
     spokenLine.textContent = ''; spokenLine.hidden = true;
@@ -105,7 +105,7 @@
 
   function disconnect() {
     activitySpace?.close(); activitySpace?.setMetadata(null); activitySpace?.setTurn(null);
-    clearSentence(); stopTask.hidden = true; stopRequested = false;
+    clearSentence(); stopTask.hidden = true; stopRequested = false; activeStop = null;
     voice?.close(); voice = null; voiceReady = false; voiceListening = false;
     hint.textContent = HINTS.off;
     token = null; conversation = null; generation++;
@@ -279,6 +279,8 @@
     input.value = '';
     showText('', false); sources.hidden = true;
     showActivity(null);
+    const target = {conversation_id: identity, request_id: requestId};
+    activeStop = target;
     setBusy(true);
     go('ask');
     const poll = async () => {
@@ -308,6 +310,8 @@
     try {
       const result = await api('/api/chat/conversations/' + identity + '/messages', {request_id: requestId, message: text, mode: 'auto'});
       polling = false; clearTimeout(timer); resumePoll = null;
+      if (activeStop !== target) return;
+      activeStop = null;
       const wasStopping = stopRequested;
       stopTask.hidden = true; stopRequested = false; stopTask.disabled = false;
       if (version !== generation) return;
@@ -332,8 +336,13 @@
       }
     } catch (error) {
       polling = false; clearTimeout(timer);
+      if (activeStop !== target) {
+        if (error.message === DISCONNECTED && !input.value && !activeStop) input.value = text;
+        return;
+      }
+      activeStop = null;
       stopTask.hidden = true; stopRequested = false; stopTask.disabled = false;
-      if (!input.value) input.value = text;  // first, so a disconnect (401) never loses the question
+      if (!input.value) input.value = text;
       if (voiceOn()) voice.hush();
       if (version !== generation) return;
       showText('', false);
@@ -374,14 +383,16 @@
 
   $('composer').addEventListener('submit', event => {event.preventDefault(); ask(input.value);});
   stopTask.addEventListener('click', async () => {
-    if (!pending || stopRequested || !conversation) return;
+    const target = activeStop;
+    if (!pending || stopRequested || !target) return;
     stopRequested = true; stopTask.disabled = true;
     try {
-      const result = await api('/api/chat/stop', {});
-      if (!pending) return;
+      const result = await api('/api/chat/stop', target);
+      if (activeStop !== target) return;
       if (result.stopping) caption.textContent = '중지 요청을 보냈어요. 작업 종료를 기다리고 있어요.';
       else {caption.textContent = '현재 중지할 웹 작업이 없어요.'; stopRequested = false; stopTask.disabled = false;}
     } catch (error) {
+      if (activeStop !== target) return;
       if (token) caption.textContent = '중지 요청에 실패했어요. 다시 시도해 주세요.';
       stopRequested = false; stopTask.disabled = false;
     }
@@ -412,7 +423,7 @@
   });
   document.addEventListener('visibilitychange', () => {if (document.hidden) stopListening(); else if (resumePoll) resumePoll();});
   window.addEventListener('pagehide', () => {
-    stopListening(); clearSentence(); voice?.close(); voice = null; generation++; token = null; resumePoll = null;
+    stopListening(); clearSentence(); voice?.close(); voice = null; generation++; token = null; resumePoll = null; activeStop = null;
     window.JarvisConnection.publish?.(null);
   });
   window.JarvisConnection.subscribe?.(selected => {if (token && selected === null) disconnect();});

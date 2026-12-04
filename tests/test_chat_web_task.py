@@ -129,17 +129,24 @@ def test_the_stop_route_ends_a_running_web_task(service, monkeypatch):
     app = create_event_app(TaskStore(service.guard), token='x' * 43, task_ids=[],
                            origins=['http://127.0.0.1:8787'], chat=service)
     headers = {'Authorization': 'Bearer ' + 'x' * 43, 'Origin': 'http://127.0.0.1:8787'}
+    identity = service.store.create()['id']
+    request_id = uuid4().hex
+    target = {'conversation_id': identity, 'request_id': request_id}
     with TestClient(app, base_url='http://127.0.0.1:8787') as client:
-        assert client.post('/api/chat/stop', headers=headers, json={}).json() == {'stopping': False}
+        assert client.post('/api/chat/stop', headers=headers, json=target).json() == {'stopping': False}
+        assert client.post('/api/chat/stop', headers=headers, json={}).status_code == 400
         assert client.post('/api/chat/stop', headers={'Origin': headers['Origin']}, json={}).status_code == 401
         assert client.post('/api/chat/stop', headers=headers, json={'all': True}).status_code == 400
 
         def run_task(guard, request, decide, *, on_progress, should_stop):
-            assert client.post('/api/chat/stop', headers=headers, json={}).json() == {'stopping': True}
+            for stale in ({**target, 'request_id': uuid4().hex}, {**target, 'conversation_id': uuid4().hex}):
+                assert client.post('/api/chat/stop', headers=headers, json=stale).json() == {'stopping': False}
+                assert not should_stop()
+            assert client.post('/api/chat/stop', headers=headers, json=target).json() == {'stopping': True}
             assert should_stop()
             return fake_result(status='stopped', reason='사용자가 작업을 멈췄습니다.', answer='사용자가 작업을 멈췄습니다.')
         monkeypatch.setattr(web_agent, 'run_task', run_task)
-        _, turn = send(service, '제주 날씨 찾아줘')
+        turn = service.send(identity, request_id, '제주 날씨 찾아줘')['turns'][-1]
     assert turn['status'] == 'failed' and '멈췄' in turn['assistant']
     assert not service._web_stop.is_set()
 
