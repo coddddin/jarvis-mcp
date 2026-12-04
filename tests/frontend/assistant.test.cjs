@@ -181,10 +181,36 @@ test('task progress shows as the caption while thinking, never as reply text and
   h.elements.input.value = '파이썬 최신 버전 찾아줘'; h.elements.composer.events.submit({preventDefault() {}}); await flush();
   await h.run();
   assert.equal(h.elements.caption.textContent, '페이지 여는 중: python.org');
+  assert.equal(h.elements.stopTask.hidden, false);
+  h.elements.stopTask.events.click(); await flush();
+  assert.ok(h.requests.some(request => request.path === '/api/chat/stop'));
+  assert.equal(h.elements.stopTask.disabled, false, 'a refused stop remains retryable');
   assert.equal(h.elements.reply.hidden, true, 'no reply text while only progress exists');
   assert.equal(h.orbCalls.at(-1), 'thinking', 'the orb keeps thinking: progress is not speech');
   answer.resolve([200, {turns: [{id: REQUEST, status: 'completed', assistant: '3.14.1 입니다.', sources: []}]}]); await flush();
   assert.equal(h.elements.reply.textContent, '3.14.1 입니다.');
+  assert.equal(h.elements.stopTask.hidden, true);
+});
+
+test('an accepted stop stays visible until the web turn actually ends', async () => {
+  const answer = deferred();
+  const h = await harness({stored: 's'.repeat(43), handler: async (path, options) => {
+    if (path === '/api/chat/stop') return [200, {stopping: true}];
+    if (options.method === 'POST' && path.endsWith('/messages')) return answer.promise;
+    if (path.endsWith('c'.repeat(32))) return [200, {turns: [{id: REQUEST, status: 'pending', progress: {line: '검색 중'}}]}];
+    return listing;
+  }});
+  h.elements.input.value = '웹 검색'; h.elements.composer.events.submit({preventDefault() {}}); await flush();
+  await h.run();
+  h.elements.stopTask.events.click(); await flush();
+  assert.match(h.elements.caption.textContent, /작업 종료를 기다리고/);
+  await h.run();
+  assert.match(h.elements.caption.textContent, /작업 종료를 기다리고/);
+  assert.equal(h.elements.stopTask.disabled, true);
+  answer.resolve([200, {turns: [{id: REQUEST, status: 'failed', assistant: '사용자가 작업을 멈췄습니다.'}]}]); await flush();
+  assert.equal(h.elements.stopTask.hidden, true);
+  assert.equal(h.elements.caption.textContent, '웹 작업을 중지했어요.');
+  assert.equal(h.orbCalls.at(-1), 'idle');
 });
 
 test('a failed turn is reported without a fake answer and pagehide stops polling', async () => {
@@ -400,7 +426,11 @@ test('push-to-talk: Space opens the native mic, release transcribes, the transcr
   assert.equal(h.socket.ops()[2], 'hush', 'an old reply stops before the new one is spoken');
   assert.equal(h.orbCalls.at(-1), 'speaking');
   h.socket.receive({type: 'state', state: 'speaking'});        // the service says so as soon as text is queued
+  h.socket.receive({type: 'sentence', index: 0, text: '오후 3시에 회의가 있어요.', duration_ms: 900});
+  assert.equal(h.elements.spokenLine.textContent, '오후 3시에 회의가 있어요.');
+  assert.equal(h.elements.reply.textContent, '오후 3시에 회의가 있어요.');
   await h.run();
+  assert.equal(h.elements.spokenLine.hidden, true);
   assert.equal(h.orbCalls.at(-1), 'speaking', 'the fallback timer leaves a reply that is being spoken alone');
   h.socket.receive({type: 'state', state: 'ready'}); await flush();
   assert.equal(h.orbCalls.at(-1), 'idle', 'the service says when speaking ended');
