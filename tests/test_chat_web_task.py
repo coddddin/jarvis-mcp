@@ -56,13 +56,20 @@ def test_a_web_request_reports_structured_progress_and_never_touches_the_draft(s
     _, turn = send(service, '제주 날씨 찾아줘')
     assert turn['status'] == 'completed' and turn['assistant'].startswith('최고 21도')
     assert drafts == []                                # progress is never reply text: not shown or spoken as one
-    assert progress[0] == {'kind': 'web', 'phase': 'search', 'line': '검색 중: 제주 날씨', 'step': 1,
+    assert progress[0] == {'kind': 'web', 'phase': 'search', 'tool': 'search_public_web',
+                           'line': '검색 중: 제주 날씨', 'step': 1,
                            'step_limit': web_agent.MAX_CALLS, 'pages_read': 0, 'page_limit': web_agent.MAX_PAGES,
-                           'host': '', 'hosts': [], 'recent': ['검색 중: 제주 날씨']}
+                           'host': '', 'hosts': [], 'recent': ['검색 중: 제주 날씨'],
+                           'calls': [], 'failed': [], 'files': []}
+    assert progress[1]['calls'] == ['search_public_web']
     assert progress[2]['phase'] == 'page' and progress[2]['host'] == 'www.weather.go.kr'
+    assert progress[2]['tool'] == 'read_public_web_page'
+    assert progress[3]['tool'] == ''
+    assert progress[3]['calls'] == ['search_public_web', 'read_public_web_page']
     assert progress[2]['line'] == '페이지 여는 중: www.weather.go.kr'
     last = progress[-1]
     assert last['phase'] == 'failed' and last['line'] == '실패: The page did not open.'
+    assert last['failed'] == ['read_public_web_page']
     assert last['pages_read'] == 1 and last['hosts'] == ['www.weather.go.kr'] and last['step'] == 3
     assert last['recent'] == ['검색 중: 제주 날씨', '페이지 여는 중: www.weather.go.kr', '페이지 여는 중: www.kma.go.kr',
                               '실패: The page did not open.']
@@ -80,6 +87,7 @@ def test_a_web_task_turn_may_reach_an_external_model_but_a_download_turn_may_not
         traces=[{'tool': 'download', 'status': 'ok', 'from': 'https://x.go.kr/r.csv', 'files': files}], files=files))
     _, turn = send(service, 'csv 파일 다운받아줘')
     assert not external_allowed('web_download') and not ChatService._external_safe(turn)
+    assert turn['tools'][0]['files'] == [{'path': 'C:/w/downloads/r.csv', 'name': 'r.csv', 'action': 'saved'}]
 
 
 def test_without_a_browser_setup_a_download_gets_the_setup_message(service, monkeypatch):
@@ -208,6 +216,16 @@ def test_progress_stays_under_the_store_limit_with_long_korean_lines_and_many_ho
                                 'trace': {'status': 'ok', 'files': []}}, '받은 파일: ' + '한글파일이름' * 30)
     assert len(json.dumps(value, ensure_ascii=False).encode()) <= WebProgress.BYTES < ChatStore.PROGRESS_BYTES
     assert value['pages_read'] == 10 and value['line'].startswith('받은 파일: ') and len(value['line']) <= 120
+
+
+def test_saved_download_is_visible_in_progress_without_a_quarantine_path():
+    from jarvis.app.chat import WebProgress
+    tracker = WebProgress()
+    tracker.update({'phase': 'start', 'step': 1, 'tool': 'download'}, '받는 중')
+    value = tracker.update({'phase': 'done', 'step': 1, 'tool': 'download', 'trace': {'status': 'ok',
+        'files': [{'status': 'saved', 'path': 'C:/workspace/downloads/a.csv'},
+                  {'status': 'unscanned', 'path': 'C:/quarantine/b.csv'}]}}, None)
+    assert value['files'] == [{'tool': 'web_download', 'path': 'C:/workspace/downloads/a.csv', 'action': 'saved'}]
 
 
 def test_a_failed_progress_write_never_ends_the_web_task(service, monkeypatch):

@@ -231,6 +231,8 @@ def test_a_real_server_task_checks_paths_and_offers_only_read_pins(guard):
     first, second = result['traces']
     assert first['status'] == 'error' and '승인된 폴더 밖' in first['detail']
     assert second['status'] == 'ok' and second['detail'] == 'open:' + str(guard.workspace / 'projects/demo/app.exe')
+    assert 'files' not in first
+    assert second['files'] == [{'path': str(guard.workspace / 'projects/demo/app.exe'), 'action': 'passed'}]
     assert result['status'] == 'completed'
 
 
@@ -345,8 +347,11 @@ def test_chat_runs_a_tool_task_when_the_request_names_a_server(tmp_path, monkeyp
     assert turn['status'] == 'completed' and turn['assistant'] == '분석 결과입니다.'
     assert progress[0] == {'kind': 'tool', 'phase': 'call', 'line': '도구 실행 중: lookup open_binary', 'step': 1,
                            'step_limit': tool_agent.MAX_CALLS, 'tool': 'mcp:lookup/open_binary',
-                           'recent': ['도구 실행 중: lookup open_binary']}
+                           'recent': ['도구 실행 중: lookup open_binary'], 'calls': [], 'failed': [], 'files': []}
     assert progress[-1]['phase'] == 'failed' and progress[-1]['line'] == '실패: 승인된 폴더 밖의 경로입니다.'
+    assert progress[-1]['tool'] == ''
+    assert progress[-1]['calls'] == ['mcp:lookup/open_binary']
+    assert progress[-1]['failed'] == ['mcp:lookup/open_binary']
     assert turn['tools'][0]['family'] == 'local' and not ChatService._external_safe(turn)
 
 
@@ -411,6 +416,14 @@ def test_tool_progress_stays_under_the_store_limit():
         value = tracker.update({'phase': 'start', 'step': index, 'tool': 'mcp:' + 'x' * 200}, '도구 실행 중: ' + '가' * 300)
     assert len(json.dumps(value, ensure_ascii=False).encode()) <= ToolProgress.BYTES < ChatStore.PROGRESS_BYTES
     assert value['step'] == tool_agent.MAX_CALLS and len(value['tool']) == 120
+
+
+def test_checked_mcp_path_remains_visible_during_the_rest_of_a_tool_task():
+    tracker = ToolProgress()
+    tracker.update({'phase': 'start', 'step': 1, 'tool': 'mcp:paths/open_binary'}, '도구 실행 중')
+    value = tracker.update({'phase': 'done', 'step': 1, 'tool': 'mcp:paths/open_binary',
+        'trace': {'status': 'ok', 'files': [{'path': 'C:/workspace/app.exe', 'action': 'passed'}]}}, None)
+    assert value['files'] == [{'tool': 'mcp:paths/open_binary', 'path': 'C:/workspace/app.exe', 'action': 'passed'}]
 
 
 @pytest.fixture(autouse=True)

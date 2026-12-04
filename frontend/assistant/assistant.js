@@ -10,6 +10,23 @@
   const caption = $('caption'), reply = $('reply'), sources = $('sources'), input = $('input'), mic = $('mic');
   const send = $('send'), presence = $('presenceText'), dot = $('presenceDot'), connectLink = $('connectLink');
   const hint = $('hint'), spokenLine = $('spokenLine'), stopTask = $('stopTask');
+  const activitySpace = window.JarvisActivitySpace?.create({space: $('activitySpace'), canvas: $('activityCanvas'),
+    labels: $('activityLabels'), detail: $('graphDetail'), toggle: $('graphToggle'), close: $('graphClose'), orb: $('knowledgeExpand'),
+    onOpen: () => {capabilityRefreshEpoch++; refreshCapabilities(capabilityRefreshEpoch);},
+    onClose: () => {capabilityRefreshEpoch++; clearTimeout(capabilityTimer);}});
+  let capabilityRefreshEpoch = 0, capabilityTimer = null;
+  async function refreshCapabilities(epoch) {
+    if (!token || !activitySpace?.isOpen() || epoch !== capabilityRefreshEpoch) return;
+    try {
+      const metadata = await api('/api/chat/conversations');
+      if (epoch === capabilityRefreshEpoch && activitySpace.isOpen()) activitySpace.setMetadata(metadata);
+    } catch (_) { /* a temporary status failure leaves the last observed inventory visible */ }
+    if (token && epoch === capabilityRefreshEpoch && activitySpace.isOpen())
+      capabilityTimer = setTimeout(() => refreshCapabilities(epoch), 10000);
+  }
+  function showActivity(turn) {
+    activitySpace?.setTurn(turn);
+  }
   // Model-name button: the model that answers chat and voice (brain.js; the status line follows a switch).
   const brain = window.JarvisBrain?.create({button: $('modelButton'), panel: $('modelPanel'), token: () => token,
     onChange: selection => presenceState.setModel(selection.label)});
@@ -87,6 +104,7 @@
   }
 
   function disconnect() {
+    activitySpace?.close(); activitySpace?.setMetadata(null); activitySpace?.setTurn(null);
     clearSentence(); stopTask.hidden = true; stopRequested = false; activeStop = null;
     voice?.close(); voice = null; voiceReady = false; voiceListening = false;
     hint.textContent = HINTS.off;
@@ -240,6 +258,7 @@
   }
   function showTurn(turn) {
     showText(turn.assistant, false);
+    showActivity(turn);
     // Name the model only when it is not the plain local default: an external answer, or a local takeover.
     const model = turn.model?.external || turn.model?.local_reason ? window.JarvisBrain?.answeredBy(turn) : '';
     const line = [sourceLine(turn.sources), model].filter(Boolean).join(' · ');
@@ -259,6 +278,7 @@
     if (voiceOn()) {voice.hush(); voiceSpoke = false; voiceTurn = turnNumber;}
     input.value = '';
     showText('', false); sources.hidden = true;
+    showActivity(null);
     const target = {conversation_id: identity, request_id: requestId};
     activeStop = target;
     setBusy(true);
@@ -269,6 +289,7 @@
       try {
         const snapshot = await api('/api/chat/conversations/' + identity);
         const turn = snapshot.turns.find(item => item.id === requestId);
+        if (polling && turn?.status === 'pending') showActivity(turn);
         // A running task's progress (a web task's step) is a status, not reply text: the caption shows it while the
         // orb is thinking; it is never spoken and never fills the reply.
         const step = turn?.progress?.line;
@@ -344,6 +365,7 @@
     const version = generation;
     try {
       const listing = await api('/api/chat/conversations');
+      activitySpace?.setMetadata(listing);
       const latest = listing.conversations?.[0]?.id;
       const chosen = latest || (await api('/api/chat/conversations', {})).id;
       if (version !== generation) return;

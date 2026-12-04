@@ -3,6 +3,7 @@ import time
 import json
 import subprocess
 import sys
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -23,6 +24,22 @@ def service(tmp_path):
 
 def reply(text='안녕하세요. 저는 자비스입니다.'):
     return ChatDecision(reply=text, tool='none', argument='')
+
+
+def test_metadata_lists_only_approved_callable_capabilities(service, monkeypatch):
+    config = SimpleNamespace(servers=[
+        SimpleNamespace(id='drive', label='Drive', state='approved', command='secret',
+                        tools=[SimpleNamespace(name='search', effect='read'),
+                               SimpleNamespace(name='erase', effect='deny')]),
+        SimpleNamespace(id='pending', label='Pending', state='pending',
+                        tools=[SimpleNamespace(name='read', effect='read')]),
+    ])
+    monkeypatch.setattr('jarvis.app.chat.McpSettings', lambda guard: SimpleNamespace(load=lambda: config))
+    result = service.metadata()
+    plugins = [item for item in result['capabilities'] if item['kind'] == 'plugin']
+    assert sorted(name for item in plugins for name in item['tools']) == sorted(service.tools)
+    assert result['capabilities'][-1] == {'id': 'drive', 'label': 'Drive', 'kind': 'mcp', 'tools': ['search']}
+    assert 'secret' not in str(result['capabilities'])
 
 
 def test_worker_console_is_an_explicit_observer_callback(tmp_path, monkeypatch):

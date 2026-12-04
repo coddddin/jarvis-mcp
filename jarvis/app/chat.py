@@ -111,13 +111,18 @@ class WebProgress:
     status, never as reply text): phase search/page/download/failed, the current Korean line, step of the call
     cap, pages read of the page cap, the current host, the hosts read so far and the last few lines."""
     RECENT = 6
+    CALLS = 12
     HOSTS = 10
+    FILES = 4
     LINE_CHARS = 120
     BYTES = 3500                     # under ChatStore.PROGRESS_BYTES even after redaction markers
+    TOOL_NAMES = {'search': 'search_public_web', 'open': 'read_public_web_page',
+                  'press': 'read_public_web_page', 'download': 'web_download'}
 
     def __init__(self):
-        self.value = {'kind': 'web', 'phase': 'search', 'line': '', 'step': 0, 'step_limit': web_agent.MAX_CALLS,
-                      'pages_read': 0, 'page_limit': web_agent.MAX_PAGES, 'host': '', 'hosts': [], 'recent': []}
+        self.value = {'kind': 'web', 'phase': 'search', 'tool': '', 'line': '', 'step': 0, 'step_limit': web_agent.MAX_CALLS,
+                      'pages_read': 0, 'page_limit': web_agent.MAX_PAGES, 'host': '', 'hosts': [],
+                      'recent': [], 'calls': [], 'failed': [], 'files': []}
 
     def update(self, event, line):
         """Apply one agent progress event; returns the new value, or None when nothing visible changed."""
@@ -127,6 +132,7 @@ class WebProgress:
             value['step'] = max(0, min(event['step'], value['step_limit']))
         if event.get('phase') == 'start':
             value['phase'] = {'search': 'search', 'download': 'download'}.get(tool, 'page')
+            value['tool'] = self.TOOL_NAMES.get(tool, '')
             if tool in ('open', 'press'):
                 value['host'] = (urlsplit(event.get('url') or '').hostname or '')[:100]
         elif trace.get('status') == 'failed':
@@ -136,27 +142,45 @@ class WebProgress:
             host = (urlsplit(trace['url']).hostname or '')[:100]
             if host and host not in value['hosts'] and len(value['hosts']) < self.HOSTS:
                 value['hosts'].append(host)
-        elif not line and value['step'] == before:
+        elif not line and value['step'] == before and event.get('phase') != 'done':
             return None
+        if event.get('phase') == 'done':
+            value['tool'] = ''
+            name = self.TOOL_NAMES.get(tool)
+            if name and name not in value['calls']:
+                value['calls'] = (value['calls'] + [name])[-self.CALLS:]
+            if name and trace.get('status') in ('ok', 'failed'):
+                value['failed'] = [item for item in value['failed'] if item != name]
+                if trace.get('status') == 'failed':
+                    value['failed'] = (value['failed'] + [name])[-self.CALLS:]
+            if tool == 'download':
+                for item in trace.get('files') or []:
+                    if (isinstance(item, dict) and item.get('status') == 'saved'
+                            and isinstance(item.get('path'), str) and 0 < len(item['path']) <= 512):
+                        value['files'] = (value['files'] + [{'tool': 'web_download', 'path': item['path'],
+                                                             'action': 'saved'}])[-self.FILES:]
         if line:
             value['line'] = redact(line)[:self.LINE_CHARS]
             value['recent'] = (value['recent'] + [value['line']])[-self.RECENT:]
         # Korean text is 3 bytes a character: drop the oldest recent lines, then hosts, until it fits.
-        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['hosts']):
-            (value['recent'] if value['recent'] else value['hosts']).pop(0)
-        return {**value, 'hosts': list(value['hosts']), 'recent': list(value['recent'])}
+        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['hosts'] or value['files']):
+            (value['recent'] if value['recent'] else value['hosts'] if value['hosts'] else value['files']).pop(0)
+        return {**value, 'hosts': list(value['hosts']), 'recent': list(value['recent']),
+                'calls': list(value['calls']), 'failed': list(value['failed']), 'files': list(value['files'])}
 
 
 class ToolProgress:
     """What a running tool task is doing, for the turn's progress field (a status, never reply text): phase
     call/failed, the current Korean line, step of the call cap, the tool being called and the last few lines."""
     RECENT = 6
+    CALLS = 12
+    FILES = 4
     LINE_CHARS = 120
     BYTES = 3500                     # under ChatStore.PROGRESS_BYTES even after redaction markers
 
     def __init__(self):
         self.value = {'kind': 'tool', 'phase': 'call', 'line': '', 'step': 0, 'step_limit': tool_agent.MAX_CALLS,
-                      'tool': '', 'recent': []}
+                      'tool': '', 'recent': [], 'calls': [], 'failed': [], 'files': []}
 
     def update(self, event, line):
         """Apply one agent progress event; returns the new value, or None when nothing visible changed."""
@@ -168,14 +192,31 @@ class ToolProgress:
             value['phase'], value['tool'] = 'call', str(event.get('tool') or '')[:120]
         elif trace.get('status') == 'failed':
             value['phase'] = 'failed'
-        elif not line and value['step'] == before:
+        elif not line and value['step'] == before and event.get('phase') != 'done':
             return None
+        if event.get('phase') == 'done':
+            value['tool'] = ''
+            name = str(event.get('tool') or '')[:120]
+            if name and name not in value['calls']:
+                value['calls'] = (value['calls'] + [name])[-self.CALLS:]
+            if name:
+                value['failed'] = [item for item in value['failed'] if item != name]
+                if trace.get('status') == 'failed':
+                    value['failed'] = (value['failed'] + [name])[-self.CALLS:]
+            if trace.get('status') == 'ok':
+                for item in trace.get('files') or []:
+                    if (isinstance(item, dict) and item.get('action') == 'passed'
+                            and isinstance(item.get('path'), str) and 0 < len(item['path']) <= 512):
+                        value['files'] = (value['files'] + [{'tool': name, 'path': item['path'],
+                                                             'action': 'passed'}])[-self.FILES:]
         if line:
             value['line'] = redact(line)[:self.LINE_CHARS]
             value['recent'] = (value['recent'] + [value['line']])[-self.RECENT:]
-        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and value['recent']:
-            value['recent'].pop(0)
-        return {**value, 'recent': list(value['recent'])}
+        while len(json.dumps(value, ensure_ascii=False).encode()) > self.BYTES and (value['recent'] or value['files']):
+            (value['recent'] if value['recent'] else value['files']).pop(0)
+        return {**value, 'recent': list(value['recent']), 'calls': list(value['calls']),
+                'failed': list(value['failed']),
+                'files': list(value['files'])}
 
 
 class ChatService:
@@ -206,9 +247,23 @@ class ChatService:
 
     def metadata(self):
         choice = self.brain.current()
+        # Only advertise capabilities that this runtime can actually invoke. Never expose MCP launch commands,
+        # arguments, roots, environment names or values through the assistant view.
+        config = McpSettings(self.guard).load()
+        plugin_tools = {}
+        for name, function in self.tools.items():
+            parts = function.__module__.split('.')
+            plugin = parts[2] if len(parts) >= 5 and parts[:2] == ['jarvis', 'features'] and parts[3] == 'tools' else 'local'
+            plugin_tools.setdefault(plugin, []).append(name)
+        capabilities = [{'id': plugin, 'label': plugin, 'kind': 'plugin', 'tools': sorted(names)}
+                        for plugin, names in sorted(plugin_tools.items())]
+        capabilities.extend({'id': server.id, 'label': server.label, 'kind': 'mcp',
+                             'tools': sorted(tool.name for tool in server.tools if tool.effect != 'deny')}
+                            for server in config.servers if server.state == 'approved')
         return {'model': self.model, 'local_only': not choice.external,
                 'brain': {**choice.selection.public(), 'label': choice.label, 'external': choice.external},
                 'tools': list(self.tools),
+                'capabilities': capabilities,
                 'conversations': self.store.listing(), 'team': self.team.metadata(),
                 'dispatch': self.dispatcher.metadata()}
 
@@ -761,10 +816,15 @@ class ChatService:
             detail = trace.get('query') or trace.get('url') or trace.get('from') or ''
             if trace.get('status') == 'failed':
                 detail = (detail + ' - ' + trace.get('reason', '')).strip(' -')
+            saved_files = [{'path': item['path'], 'name': item['name'], 'action': 'saved'}
+                           for item in (trace.get('files') or [])
+                           if isinstance(item, dict) and item.get('status') == 'saved'
+                           and isinstance(item.get('path'), str) and isinstance(item.get('name'), str)]
             traces.append({'name': name, 'status': 'ok' if trace.get('status') == 'ok' else 'error',
                            'detail': redact(str(detail))[:300], 'evidence_id': f'w{index}',
                            'retrieved_at': datetime.now(timezone.utc).isoformat(), 'untrusted_content': True,
-                           **({'url': trace['url']} if trace.get('url') else {})})
+                           **({'url': trace['url']} if trace.get('url') else {}),
+                           **({'files': saved_files} if saved_files else {})})
         return traces
 
     @staticmethod
