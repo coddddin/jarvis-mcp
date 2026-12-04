@@ -553,3 +553,21 @@ def test_model_retries_are_capped_per_task(guard, tmp_path):
     result = make(guard, tmp_path, decide, {agent.bing_url(f'q{n}'): BING for n in range(2, 12, 2)}).run('제주 날씨 찾아줘')
     assert result['status'] == 'failed' and result['model_retries'] == ['http_500'] * agent.MODEL_RETRIES
     assert len(calls) == 2 * agent.MODEL_RETRIES + 1          # the fourth failure is not retried
+
+
+def test_retry_does_not_restart_the_deadline(guard, tmp_path, monkeypatch):
+    from jarvis.agents.brain import INVALID, BrainError
+
+    now = iter([100, 100, 121])
+    monkeypatch.setattr(agent.time, 'monotonic', lambda: next(now))
+    deadlines = []
+
+    def decide(messages, schema, deadline):
+        deadlines.append(deadline)
+        raise BrainError('invalid_response', INVALID, 'http_500')
+
+    runner = make(guard, tmp_path, decide, {})
+    state = agent.TaskState(request='제주 날씨 찾아줘')
+    with pytest.raises(BrainError):
+        runner._decide(state, [], {}, 20)
+    assert deadlines == [120] and not state.model_retries

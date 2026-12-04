@@ -533,7 +533,11 @@ class WebAgent:
             except GuardrailError:
                 raise
             except Exception as exc:          # a failed model call ends the task as failed, with what was read
+                if self.should_stop():
+                    return self._finish(state, '', 'stopped', '사용자가 작업을 멈췄습니다.')
                 return self._finish(state, '', 'failed', '모델 호출이 실패했습니다: ' + redact(str(exc))[:200])
+            if self.should_stop():
+                return self._finish(state, '', 'stopped', '사용자가 작업을 멈췄습니다.')
             tool = decision.get('tool') if isinstance(decision, dict) else None
             if invalid >= MAX_INVALID + 2:
                 return self._finish(state, '', 'failed', '모델이 고를 수 없는 행동만 계속 골랐습니다.')
@@ -621,16 +625,33 @@ class WebAgent:
     def _decide(self, state, messages, schema, left):
         """One model decision. A failure whose kind matches RETRY_MODEL is tried once more, while the task has
         MODEL_RETRIES left; the kind is kept in state.model_retries (the result's model_retries)."""
+        end = time.monotonic() + left
         try:
-            return self.decide(messages, schema, time.monotonic() + max(20, min(left, 180)))
+            return self.decide(messages, schema, min(end, time.monotonic() + 180))
         except GuardrailError:
             raise
         except Exception as exc:
             kind = getattr(exc, 'kind', None)
             if not (isinstance(kind, str) and RETRY_MODEL.fullmatch(kind)) or len(state.model_retries) >= MODEL_RETRIES:
                 raise
+            now = time.monotonic()
+            if now >= end or self.should_stop():
+                raise
             state.model_retries.append(kind)
-            return self.decide(messages, schema, time.monotonic() + max(20, min(left, 180)))
+            return self.decide(messages, schema, min(end, now + 180))
+
+    @staticmethod
+    def _deeper_result(state, openable):
+        """For an analysis that has read fewer than DEPTH_SITES sites: the best unopened search result on a site not
+        read yet. None when it is not an analysis, enough sites were read, or no such result is left."""
+        if not state.deep:
+            return None
+        hosts = {(urlsplit(page['url']).hostname or '').casefold() for page in state.pages.values()
+                 if page['status'] == 'ok'}
+        if len(hosts) >= DEPTH_SITES:
+            return None
+        fresh = [n for n in openable if (urlsplit(state.items[n]['url']).hostname or '').casefold() not in hosts]
+        return WebAgent._best_result(state, fresh)
 
     @staticmethod
     def _deeper_result(state, openable):
