@@ -380,7 +380,9 @@ def test_the_chat_stop_button_stops_a_tool_task_and_setup_problems_are_replies(t
     service, _ = chat_service(tmp_path, monkeypatch)
 
     def run_task(guard, request, decide, servers, *, external, on_progress, should_stop):
-        assert service.stop_web() == {'stopping': True} and should_stop()
+        identity = service.store.listing()[0]['id']
+        request_id = service.store.get(identity)['turns'][-1]['id']
+        assert service.stop_web(identity, request_id) == {'stopping': True} and should_stop()
         return {'status': 'stopped', 'reason': '사용자가 작업을 멈췄습니다.', 'answer': '사용자가 작업을 멈췄습니다.',
                 'calls': 0, 'traces': []}
     monkeypatch.setattr(tool_agent, 'run_task', run_task)

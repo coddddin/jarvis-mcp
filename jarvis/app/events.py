@@ -286,10 +286,10 @@ def create_event_app(tasks, *, token, task_ids, origins, chat=None, processes=No
                 await asyncio.to_thread(chat.warm_up)
                 return JSONResponse({'warming': True}, status_code=202, headers=response_headers)
             if request.url.path == '/api/chat/stop':
-                # The stop button: a running web task ends before its next step. Nothing else is cancelled.
-                if data:
-                    raise ChatError('No stop parameters accepted.')
-                return JSONResponse(await asyncio.to_thread(chat.stop_web), headers=response_headers)
+                if set(data) != {'conversation_id', 'request_id'} or not all(isinstance(v, str) for v in data.values()):
+                    raise ChatError('Expected conversation_id and request_id.')
+                result = await asyncio.to_thread(chat.stop_web, data['conversation_id'], data['request_id'])
+                return JSONResponse(result, headers=response_headers)
             if request.url.path == '/api/chat/conversations':
                 if data:
                     raise ChatError('No creation parameters accepted.')
