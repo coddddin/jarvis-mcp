@@ -680,7 +680,7 @@ class McpSession:
         is refused."""
         entry = self.tools.get(name)
         if entry is None:
-            self._audit_refused(str(name)[:120], None, 'not_attached')
+            self._audit_refused(None, None, 'not_attached')
             raise McpError('This tool is not attached or not approved.')
         server, pin, schema = entry
         if pin.effect == 'confirm' and not confirmed:

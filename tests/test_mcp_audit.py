@@ -91,7 +91,7 @@ def test_refused_calls_write_one_line_with_a_reason_code(guard):
         with pytest.raises(McpError):
             session.call('mcp:paths/save_report', {'output_path': 'projects/r.txt', 'text': SECRET})
         with pytest.raises(McpError):
-            session.call('mcp:paths/compare', {'files': []})
+            session.call('mcp:paths/' + SECRET, {'files': []})
     assert [(row['ev'], row['reason'], row['tool']) for row in lines(guard)] == [
         ('refused', 'arguments_refused', 'open_binary'), ('refused', 'confirm_required', 'save_report'),
         ('refused', 'not_attached', None)]

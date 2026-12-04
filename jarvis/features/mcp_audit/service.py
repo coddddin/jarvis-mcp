@@ -52,7 +52,7 @@ class AuditLog:
                 moment = self.now()
                 folder = self.folder()
                 self._prune(folder, moment)
-                path = folder / f'{moment:%Y-%m-%d}.jsonl'
+                path = self.guard.validate_path(f'{FOLDER}/{moment:%Y-%m-%d}.jsonl', must_exist=False)
                 size = path.stat().st_size if path.exists() else 0
                 record = {'t': moment.isoformat(timespec='milliseconds'), **entry}
                 if _MISSED['pending']:
